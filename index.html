@@ -392,13 +392,14 @@ void main(){
     float shade=clamp(.94*vSky.a+.83*dot(fire,vSky.xyz),0.,.85);
     float ambient=clamp(.89*vSky.a+.72*dot(soft,vSky.xyz),0.,.86);
     vec3 amber=vec3(.92,.375,.074);
-    vec3 lit=(vec3(.015,.008,.009)+vec3(.254,.188,.185)*pow(facing,1.9))*(1.-ambient);
+    // Lift the soft fill, leaving the flame and its highlights at full contrast.
+    vec3 lit=(vec3(.023,.014,.014)+vec3(.291,.218,.214)*pow(facing,1.8))*(1.-ambient);
     float pool=1.-.39*smoothstep(0.,79.,p.y);
     lit+=amber*flicker*direct*(1.-shade)*pool;
-    // Keep a small reflected edge opposite the flame, and let the neck
-    // and crown fall away into black without outlining the silhouette.
+    // A soft overhead reflection picks out the strands along the crown.
     lit+=vec3(.055,.057,.064)*power(d,normalize(vec3(.76,.47,-.43)),3.);
     lit*=mix(vec3(1.),vec3(.365,.52,.66),hair);
+    lit+=vec3(.042,.036,.032)*hair*smoothstep(-.25,.82,d.y)*(1.-ambient);
     float socket=oval(xy,vec2(36.,5.),vec2(25.,9.))*front;
     lit*=1.-.18*browLine-.41*socket*(1.-.65*lid);
     lit+=vec3(.059,.034,.027)*max(-d.y,0.)*(1.-shade);
@@ -429,11 +430,11 @@ void main(){
       iris+=glint*vec3(2.,1.65,1.02)*reach;
       result=mix(result,iris,eyeMask*(1.-lid));
     }
-    result*=mix(.17,1.,underChin);
+    result*=mix(.34,1.,underChin);
     float bounce=oval(p.xy,vec2(-26.,-154.),vec2(37.,24.))*smoothstep(-18.,36.,p.z);
     result+=vec3(.295,.092,.03)*color*flicker*bounce*(1.-.8*shade);
-    vec3 rgb=srgb(max(vec3(0.),result-.002));
-    fadeNeck*=smoothstep(-193.,-143.,q.y);
+    vec3 rgb=srgb(max(vec3(0.),result-.0014));
+    fadeNeck*=smoothstep(-202.,-158.,q.y);
     frag=uPortrait?vec4(rgb*fadeNeck,fadeNeck):vec4(rgb,eyeMask>.5?.11:.16+.84*fadeNeck);
     return;
   }
