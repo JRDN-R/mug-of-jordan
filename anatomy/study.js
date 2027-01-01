@@ -1,5 +1,5 @@
-// Detail views are built only on demand. No imports, fetches, or external assets:
-// classic script tags plus a self-contained worker also work from a file: URL.
+// One resident set of surfaces, used by both the studies and the close-up
+// Portrait. Classic local scripts and blob workers do not require a server.
 (function study(S) {
   'use strict';
   function workerSource(fit) {
@@ -18,8 +18,7 @@
       };`;
   }
 
-  // Independent channels of repeatable, mip-filtered volume noise for fine
-  // tissue structure. Object-space sampling avoids seams in the supplied banks.
+  // Repeatable object-space detail, including the shared iris fibres.
   function noiseVolume(gl) {
     const texture=gl.createTexture(), target=gl.TEXTURE_3D;
     const pixels=new Uint8Array(64*64*64*4);
@@ -39,201 +38,273 @@
 
   S.open = function open(options) {
     const {gl,cv,dist,fit,link,quad,camera,activeTex,createTexture,clear,msaa,
-           portrait,selected,other,input,refresh,status}=options;
+           portrait,selected,other,input}=options;
     const high=!(navigator.deviceMemory<=4 || (matchMedia('(pointer:coarse)').matches && (navigator.hardwareConcurrency||4)<8));
-    const cache=new Map(), budget=(high?136:68)*1024*1024;
-    const shadowSize=Math.min(high?2048:1280,gl.getParameter(gl.MAX_TEXTURE_SIZE));
-    let resident=0, active=0, job=null, programs=null, field, light, local, source;
-    let lastView='', lastScene='', arrival=0;
-    function init() {
-      if(programs)return;
-      const shadow=link(S.shadowVert,S.shadowFrag), surface=link(S.studyVert,S.studyFrag);
-      const pulse=link(S.pulseVert,S.pulseFrag), finish=link(quad,S.finishFrag);
-      field=noiseVolume(gl);
-      const texture=createTexture(), fb=gl.createFramebuffer();
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,shadowSize,shadowSize,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
-      gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,texture,0);
-      gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
-      const valid=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
-      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-      if(!valid)throw Error('Unable to allocate a shadow map.');
-      light={texture,fb}; programs={shadow,surface,pulse,finish};
-    }
+    const models=new Map(), studies=new Map();
+    const shadow=link(S.shadowVert,S.shadowFrag), surface=link(S.studyVert,S.studyFrag);
+    const pulse=link(S.pulseVert,S.pulseFrag), finish=link(quad,S.finishFrag);
+    const field=noiseVolume(gl);
+    const tileSize=Math.min(high?1024:640,Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE)/3));
+    const lightMap=createTexture(), lightFB=gl.createFramebuffer();
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,tileSize*3,tileSize*2,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,lightFB);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,lightMap,0);
+    gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+    const valid=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    if(!valid)throw Error('Unable to allocate a shadow map.');
 
-    function upload({name,vertices,faces}) {
+    function upload({name,vertices,faces,lo,hi,scale}) {
       const [tag,material]=name.split(':'), kind=S.kinds[material];
-      const signal=material==='arbor'||material==='synapse';
+      const points=material==='synapse', signal=material==='arbor'||points;
       if(!kind&&!signal)throw Error('Unknown tissue: '+name);
-      const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
-      for(let i=0;i<vertices.length;i+=10)for(let j=0;j<3;++j){
-        const x=vertices[i+j];lo[j]=Math.min(lo[j],x);hi[j]=Math.max(hi[j],x);
-      }
-      if(!Number.isFinite(lo[0]+lo[1]+lo[2]+hi[0]+hi[1]+hi[2]))throw Error('Invalid geometry: '+name);
       const vao=gl.createVertexArray(), vertex=gl.createBuffer();
       gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vertex);
       gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+      // Mesh.pack: position in 1/192 mm, normalized normal/tangent, and four
+      // normalized signed channels with per-batch ranges. No CPU copy retained.
       for(let slot=0;slot<3;++slot){
         gl.enableVertexAttribArray(slot);
-        gl.vertexAttribPointer(slot,slot===2?4:3,gl.FLOAT,false,40,slot*12);
+        gl.vertexAttribPointer(slot,slot===2?4:3,gl.SHORT,slot!==0,20,slot*6);
       }
-      const points=material==='synapse', index=points?null:gl.createBuffer();
-      const compact=vertices.length/10<65536;
-      if(index){
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,compact?new Uint16Array(faces):faces,gl.STATIC_DRAW);
+      if(!points){
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,faces,gl.STATIC_DRAW);
       }
       gl.bindVertexArray(null);
       const count=points?vertices.length/10:faces.length;
-      const type=compact?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
-      return {tag,material,kind,signal,lo,hi,
-        bytes:vertices.byteLength+faces.length*(compact?2:4),
-        draw(prog){
-          gl.bindVertexArray(vao);
-          if(signal)gl.uniform1i(prog.Dots,points?1:0);
-          else gl.uniform1i(prog.Kind,kind);
-          if(points)gl.drawArrays(gl.POINTS,0,count);
-          else gl.drawElements(gl.TRIANGLES,count,type,0);
-        },
-        free(){gl.deleteVertexArray(vao);gl.deleteBuffer(vertex);if(index)gl.deleteBuffer(index);}
-      };
+      const type=faces.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+      const nearSide=['myoface','myoneck','surfaceA','surfaceV'].includes(tag);
+      const moving=['globe','scleral','rectus'].includes(material);
+      return {tag,material,kind,signal,points,lo,hi,scale,vao,count,type,nearSide,moving};
+    }
+    function checkGPU(stage){
+      const err=gl.getError();
+      if(err===gl.OUT_OF_MEMORY)throw Error('Not enough graphics memory. Close other 3D tabs and reload.');
+      if(err!==gl.NO_ERROR)throw Error(`WebGL error ${err} while ${stage}.`);
     }
 
-    function store(id,meshes){
-      init();
-      if(!meshes.length)throw Error('Empty anatomy layer.');
-      const required=meshes.reduce((s,m)=>s+m.vertices.byteLength+m.faces.byteLength,0);
-      // Limit GPU residency rather than loading six dense systems alongside
-      // the original full-resolution portrait on every device.
-      while(cache.size && resident+required>budget){
-        const oldest=cache.keys().next().value;
-        for(const m of cache.get(oldest)){resident-=m.bytes;m.free();}
-        cache.delete(oldest);
-      }
-      const group=meshes.map(upload);
-      for(const m of group)resident+=m.bytes;
-      cache.set(id,group);
-    }
-    function cancel(){
-      if(!job)return;
-      if(job.worker)job.worker.terminate();
-      if(job.url)URL.revokeObjectURL(job.url);
-      clearTimeout(job.timer);job=null;
-    }
-    function error(e){
-      cancel();
-      console.error('Detailed anatomy unavailable:',e);
-      status.textContent='Using the basic model. Check the anatomy folder and WebGL support.';
-      status.hidden=!active;refresh();
-    }
-    function choose(id,title){
-      if(id===active)return;
-      cancel();active=id;lastScene=lastView='';arrival=0;
-      status.hidden=!id||cache.has(id);
-      if(!id)return;
-      if(cache.has(id)){
-        const group=cache.get(id);cache.delete(id);cache.set(id,group);
-        return;
-      }
-      if(S.generators.length!==5 || !S.studyFrag || !S.kinds){error(Error('Missing anatomy scripts.'));return;}
-      status.textContent='Preparing '+title+'…';
-      const current=job={};
-      const finish=({meshes,error:message})=>{
-        if(current!==job)return;
-        cancel();
+    // Keep the cortex and its vascular surface in the same worker. A second
+    // worker processes the other systems on larger devices. Send only one job
+    // per worker at a time so large uncompressed models do not queue in RAM.
+    let composite,preloading;
+    async function buildAll(progress,slides){
+      const lanes=high && navigator.hardwareConcurrency>=4 ? [[1,3],[4,2,5,6]] : [[4,2,5,6,1,3]];
+      const url=URL.createObjectURL(new Blob([workerSource(fit)],{type:'text/javascript'}));
+      let aborted=false;
+      async function lane(ids){
+        let worker,local;
         try{
-          if(message)throw Error(message);
-          store(id,meshes);status.hidden=true;arrival=performance.now();refresh();
-        }catch(e){error(e);}
-      };
-      function onPage(){
-        if(current!==job)return;
-        if(current.worker)current.worker.terminate();
-        current.timer=setTimeout(()=>{
-          if(current!==job)return;
-          try{
-            if(!local){local={fit};for(const register of S.generators)register(local);}
-            finish({meshes:local.build(id,high,input[id])});
-          }catch(e){error(e);}
-        },36);
+          try{worker=new Worker(url);}catch{ /* Restricted file: viewer. */ }
+          for(const id of ids){
+            let reply;
+            if(worker){
+              try{
+                reply=await new Promise((resolve,reject)=>{
+                  worker.onmessage=e=>resolve(e.data);
+                  worker.onerror=e=>{e.preventDefault();reject(Error(e.message));};
+                  worker.onmessageerror=reject;
+                  worker.postMessage({id,high,sources:input[id]});
+                });
+              }catch{
+                worker.terminate();worker=null;
+              }
+            }
+            if(!worker){
+              // The fallback still builds the *detailed* meshes at startup.
+              await new Promise(resolve=>setTimeout(resolve,16));
+              if(!local){local={fit};for(const register of S.generators)register(local);}
+              if(id===3&&!local.corticalSurface)local.build(1,high,input[1]);
+              reply={meshes:local.build(id,high,input[id])};
+            }
+            if(aborted)return;
+            if(reply.error)throw Error(reply.error);
+            if(!reply.meshes.length)throw Error('Missing anatomy in system '+id);
+            models.set(id,reply.meshes.map(upload));
+            checkGPU('preloading system '+id);
+            progress(id,models.size);
+          }
+        }finally{if(worker)worker.terminate();}
       }
-      try{
-        if(!source)source=workerSource(fit);
-        current.url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
-        const worker=current.worker=new Worker(current.url);
-        worker.onmessage=e=>finish(e.data);
-        worker.onerror=e=>{e.preventDefault();onPage();};
-        worker.postMessage({id,high,sources:input[id]});
-      }catch(e){onPage();}
+      try{await Promise.all(lanes.map(lane));}
+      catch(e){aborted=true;throw e;}
+      finally{URL.revokeObjectURL(url);}
+      input.length=0;
+      // Do not borrow globes or vessels here: each has its own pass. The
+      // weights act on premultiplied coverage, not on individual triangles.
+      composite=[[5,1],[1,.89],[6,.73],[2,.84],[3,.71],[4,.96]].map(([id,weight],i)=>
+        makeScene(models.get(id),weight,i));
+      // Prepare and validate every menu selection before unlocking the UI.
+      for(let layer=1;layer<slides.length;++layer){
+        slides[layer].forEach((slide,zone)=>isolated({layer,zone,tags:slide[1]}));
+      }
     }
+    function preload(slides,progress){return preloading??=buildAll(progress,slides);}
 
+    function makeScene(group,weight=0,tile=0){
+      const body=group.filter(m=>!m.signal), signals=group.filter(m=>m.signal);
+      if(!body.length)throw Error('Empty structure selection.');
+      const span=[0,1,2].map(k=>[Math.min(...body.map(m=>m.lo[k])),Math.max(...body.map(m=>m.hi[k]))]);
+      const center=span.map(([a,b])=>(a+b)*.5);
+      const extent=3+.5*Math.hypot(...span.map(([a,b])=>b-a));
+      const eyes=body.some(m=>m.moving);
+      const x=tile%3,y=Math.floor(tile/3),s=weight?1:2;
+      const viewport=[x*tileSize,y*tileSize,s*tileSize,s*tileSize];
+      return {body,signals,center,extent,eyes,weight,viewport,tile:[x/3,y/2,s/3,s/2]};
+    }
+    function isolated({layer,zone,tags}){
+      const key=layer+':'+zone;
+      if(!studies.has(key)){
+        const filters=tags.split(' ');
+        const group=models.get(layer).filter(m=>!zone||filters.includes(m.tag));
+        if(layer===1 && zone!==2){
+          for(const m of models.get(3)){
+            const pia=m.material==='piaA'||m.material==='piaV';
+            if(zone===1 ? pia : (m.tag==='artery'||m.tag==='vein'))group.push(m);
+          }
+        }
+        if(layer===6&&zone<=1){
+          group.push(...models.get(4).filter(m=>m.material==='globe'||m.material==='scleral'));
+        }
+        studies.set(key,makeScene(group));
+      }
+      return studies.get(key);
+    }
+    function issue(m,prog){
+      gl.bindVertexArray(m.vao);
+      if(prog!==shadow)gl.uniform4fv(prog.DataScale,m.scale);
+      if(m.signal)gl.uniform1i(prog.Dots,m.points?1:0);
+      else gl.uniform1i(prog.Kind,m.kind);
+      if(m.points)gl.drawArrays(gl.POINTS,0,m.count);
+      else gl.drawElements(gl.TRIANGLES,m.count,m.type,0);
+    }
+    function setLight(prog,scene,look){
+      gl.uniform3fv(prog.Center,scene.center);gl.uniform1f(prog.Extent,scene.extent);gl.uniform2fv(prog.Look,look);
+    }
+    function bindField(prog){
+      gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_3D,field);gl.uniform1i(prog.Field,4);
+    }
+    // A full square for a study or six independent tiles for the reveal. Reuse
+    // the light-space transforms through zoom, pan and small idle movements.
+    let lightKey='',lightRot,lightLook,lastScene='';
+    function shadows(scenes,view){
+      const key=view.layer+':'+view.zone;
+      const tolerance=view.layer ? .00001 : .047;
+      const changed=key!==lightKey||view.rot.some((x,i)=>Math.abs(x-lightRot[i])>tolerance);
+      const gazeChanged=changed||view.look.some((x,i)=>Math.abs(x-lightLook[i])>.19);
+      if(!changed && (!gazeChanged || !scenes.some(s=>s.eyes)))return;
+      if(changed){lightRot=view.rot;lightKey=key;}
+      lightLook=view.look;
+      gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,lightFB);gl.useProgram(shadow.pr);
+      gl.uniformMatrix3fv(shadow.Rot,false,lightRot);
+      if(changed)gl.clear(gl.DEPTH_BUFFER_BIT);
+      for(const scene of scenes){
+        if(!changed&&!scene.eyes)continue;
+        gl.viewport(...scene.viewport);
+        if(!changed){
+          gl.enable(gl.SCISSOR_TEST);gl.scissor(...scene.viewport);gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST);
+        }
+        setLight(shadow,scene,lightLook);
+        for(const m of scene.body)issue(m,shadow);
+      }
+      gl.viewport(0,0,cv.width,cv.height);
+    }
     function resolve(from,to){
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,from.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,to.fb);
       gl.blitFramebuffer(0,0,cv.width,cv.height,0,0,cv.width,cv.height,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER,to.fb);
     }
-    function draw(view){
-      const {shadow,surface,pulse,finish}=programs;
-      const {key,zone,tags,rot,px,shift,pivot,look,time,ppm,flow,signals,reveal,context}=view;
-      const filters=tags.split(' ');
-      const group=cache.get(active).filter(m=>!zone||filters.includes(m.tag)||
-        (active===1&&zone===1&&(m.material==='piaA'||m.material==='piaV'))||
-        (active===6&&zone===1&&m.tag==='orbit'));
-      const body=group.filter(m=>!m.signal);
-      const eyes=body.some(m=>m.material==='globe'||m.material==='rectus');
-      const scene=key+'|'+flow;
-      const changed=key!==lastView;
-      const w=cv.width,h=cv.height;
-      gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
-      if(changed || scene!==lastScene || eyes || flow){
-        // Fit the shadow frustum to just the active tissue, not the skin.
-        const span=[0,1,2].map(k=>[Math.min(...body.map(m=>m.lo[k])),Math.max(...body.map(m=>m.hi[k]))]);
-        const center=span.map(([a,b])=>(a+b)*.5);
-        const extent=3+.5*Math.hypot(...span.map(([a,b])=>b-a));
-        function setLight(prog){
-          gl.uniform3fv(prog.Center,center);gl.uniform1f(prog.Extent,extent);gl.uniform2fv(prog.Look,look);
-        }
-        if(changed||eyes){
-          gl.bindFramebuffer(gl.FRAMEBUFFER,light.fb);gl.viewport(0,0,shadowSize,shadowSize);
-          gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(shadow.pr);
-          gl.uniformMatrix3fv(shadow.Rot,false,rot);setLight(shadow);
-          for(const m of body)m.draw(shadow);
-          gl.viewport(0,0,w,h);
-        }
-        const target=msaa&&msaa.ready ? msaa : selected;
-        clear(target);camera(surface,rot,px,shift,pivot);setLight(surface);
-        gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_3D,field);gl.uniform1i(surface.Field,4);
-        activeTex(5,light.texture);gl.uniform1i(surface.LightMap,5);
-        gl.uniform1f(surface.Time,time);gl.uniform1i(surface.Flow,flow?1:0);
-        for(const m of body)m.draw(surface);
-        if(target!==selected)resolve(target,selected);
-        lastView=key;lastScene=scene;
+    // Skip entire material batches outside a close-up. Bounds include room
+    // for moving attachments and sub-pixel coverage at the edge of the image.
+    function inFrame(m,view){
+      const {lo,hi}=m,{rot:r,pivot:p,ppm,shift}=view;
+      const x=(lo[0]+hi[0])*.5-p[0],y=(lo[1]+hi[1])*.5-p[1],z=(lo[2]+hi[2])*.5-p[2];
+      const a=(hi[0]-lo[0])*.5+2,b=(hi[1]-lo[1])*.5+2,c=(hi[2]-lo[2])*.5+2;
+      const d=dist*1000,depth=d-(r[2]*x+r[5]*y+r[8]*z);
+      const spread=Math.abs(r[2])*a+Math.abs(r[5])*b+Math.abs(r[8])*c;
+      for(let i=0;i<2;++i){
+        const t=r[i]*x+r[i+3]*y+r[i+6]*z, w=Math.abs(r[i])*a+Math.abs(r[i+3])*b+Math.abs(r[i+6])*c;
+        const k=2*ppm*d/(i?cv.height:cv.width);
+        if((t-w)*k>(1-shift[i])*depth+Math.abs(1-shift[i])*spread ||
+           (t+w)*k<(-1-shift[i])*depth-Math.abs(1+shift[i])*spread)return false;
       }
-      if(signals){
-        // Reuse the opaque surface and its depth. Never accumulate old traces;
-        // the same clock instant produces the same image while paused.
-        resolve(selected,other);
-        camera(pulse,rot,px,shift,pivot);
-        gl.uniform1f(pulse.Time,time);gl.uniform1f(pulse.PPM,ppm);gl.uniform2f(pulse.Pixel,1/w,1/h);
-        // Preserve the hue of the discharge over pale tissue. Keep the
-        // surface's coverage (including the antialiased silhouette) intact.
-        gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.colorMask(true,true,true,false);
-        for(const m of group)if(m.signal)m.draw(pulse);
-        gl.colorMask(true,true,true,true);gl.disable(gl.BLEND);gl.depthMask(true);
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);
-      gl.useProgram(finish.pr);
-      activeTex(0,portrait.color);gl.uniform1i(finish.Head,0);
-      activeTex(1,signals?other.color:selected.color);gl.uniform1i(finish.Selected,1);
-      activeTex(2,selected.depth);gl.uniform1i(finish.Depth,2);
-      gl.uniform1f(finish.PPM,ppm);gl.uniform1f(finish.Dist,dist);gl.uniform2f(finish.Pixel,1/w,1/h);
-      gl.uniform1f(finish.Reveal,reveal);gl.uniform1f(finish.Context,context);
-      gl.drawArrays(gl.TRIANGLES,0,3);
-      return eyes||signals||flow;
+      return true;
     }
-    return {choose,draw,get ready(){return active!==0&&cache.has(active);},
-      get waiting(){return Boolean(job);},get arrival(){return arrival;}};
+    function paint(scene,view){
+      const target=msaa?.ready?msaa:selected;
+      gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+      clear(target);camera(surface,view.rot,view.px,view.shift,view.pivot);setLight(surface,scene,view.look);
+      bindField(surface);activeTex(5,lightMap);gl.uniform1i(surface.LightMap,5);
+      gl.uniformMatrix3fv(surface.LightRot,false,lightRot);gl.uniform4fv(surface.Tile,scene.tile);
+      gl.uniform1f(surface.Time,view.time);gl.uniform1i(surface.Flow,view.flow?1:0);
+      for(const m of scene.body){
+        if(!inFrame(m,view))continue;
+        gl.uniform1i(surface.NearSide,scene.weight&&m.nearSide?1:0);
+        issue(m,surface);
+      }
+      if(target!==selected)resolve(target,selected);
+    }
+    function activity(scene,view){
+      gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+      camera(pulse,view.rot,view.px,view.shift,view.pivot);
+      gl.uniform1f(pulse.Time,view.time);gl.uniform1f(pulse.PPM,view.ppm);gl.uniform2f(pulse.Pixel,1/cv.width,1/cv.height);
+      gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.colorMask(true,true,true,false);
+      for(const m of scene.signals)issue(m,pulse);
+      gl.colorMask(true,true,true,true);gl.disable(gl.BLEND);gl.depthMask(true);
+    }
+    function present(scene,view,color){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,scene.weight?other.fb:null);
+      gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(finish.pr);
+      activeTex(0,portrait.color);gl.uniform1i(finish.Head,0);
+      activeTex(1,color);gl.uniform1i(finish.Selected,1);
+      activeTex(2,selected.depth);gl.uniform1i(finish.Depth,2);
+      gl.uniform1f(finish.PPM,view.ppm);gl.uniform1f(finish.Dist,dist);gl.uniform2f(finish.Pixel,1/cv.width,1/cv.height);
+      gl.uniform1f(finish.Reveal,view.reveal);gl.uniform1f(finish.Context,view.context);gl.uniform1f(finish.Weight,scene.weight);
+      if(scene.weight){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.disable(gl.BLEND);
+    }
+    function draw(view){
+      const scene=isolated(view), key=view.key+'|'+view.flow;
+      if(lastScene!==key||scene.eyes||view.flow){
+        shadows([scene],view);paint(scene,view);lastScene=key;
+      }
+      const flash=view.signals&&scene.signals.length>0;
+      if(flash){resolve(selected,other);activity(scene,view);}
+      present(scene,view,flash?other.color:selected.color);
+      return scene.eyes||flash||view.flow;
+    }
+    function renderAnatomy(view){
+      lastScene='';shadows(composite,view);clear(other);
+      // Independent depth for each system, then one blend per visible surface.
+      // Never apply opacity per triangle, or the densest tissue wins.
+      for(const scene of composite){
+        paint(scene,view);
+        if(view.signals&&scene.signals.length)activity(scene,view);
+        present(scene,view,selected.color);
+      }
+    }
+    async function warmup(){
+      // Run the actual depth, lighting, activity and resolve passes behind the
+      // loader, then yield while the GPU finishes instead of stalling a click.
+      const px=dist*Math.min(cv.clientWidth/.175,cv.clientHeight/.276);
+      renderAnatomy({layer:0,zone:0,rot:[1,0,0,0,1,0,0,0,1],pivot:[2,-15,0],px,shift:[0,0],
+        look:[0,0],time:0,ppm:px*cv.width/(cv.clientWidth*dist*1000),flow:true,signals:true,reveal:1,context:0});
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      gl.flush();
+      if(sync){
+        try{
+          while(gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED){
+            await new Promise(resolve=>setTimeout(resolve,12));
+          }
+        }finally{gl.deleteSync(sync);}
+      }
+      checkGPU('preparing the detailed portrait');
+    }
+    return {preload,warmup,bindField,draw,renderAnatomy};
   };
 })(globalThis[Symbol.for('cranial.study')]);

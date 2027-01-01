@@ -47,9 +47,8 @@ body[data-mode="0"] #tag,body[data-mode="0"] #zoneWrap,body:not([data-mode="0"])
 #structure svg{width:15px;height:15px;stroke-width:2}
 header{z-index:5}
 #loading{z-index:6}
-#studyStatus,#activity{position:absolute;bottom:var(--b);left:var(--l);max-width:calc(100vw - var(--l) - var(--r) - 62px);font-size:12px}
-#studyStatus{border-radius:18px;pointer-events:none;padding:10px 15px;gap:9px}
-#studyStatus[aria-busy=true]::before{content:"";width:13px;height:13px;border-radius:50%;border:2px solid #27504c24;border-top-color:#27504c;animation:spin .9s linear infinite}
+#activity{position:absolute;bottom:var(--b);left:var(--l);max-width:calc(100vw - var(--l) - var(--r) - 62px);font-size:12px}
+#loading[role=alert]:before{display:none}
 #activity button{font-size:12px;min-height:34px;padding:0 12px}
 #activity svg{width:18px;height:18px}
 #flowKey{display:flex;align-items:center;gap:14px;padding:0 12px 0 9px;color:var(--ink)}
@@ -59,7 +58,7 @@ header{z-index:5}
 #flowKey span:last-child:before,body[data-mode="3"] #zones button:last-child:before{background:#661927}
 @media(max-width:500px){#flowKey{gap:9px;padding:0 7px;font-size:11px}#activity button{min-height:32px;padding:0 10px}}
 @media(max-width:335px){#activity svg{display:none}}
-@media(prefers-reduced-motion:reduce){#studyStatus[aria-busy=true]::before{animation:none}}
+@media(prefers-reduced-motion:reduce){#loading:before{animation:none}}
 @media(max-width:830px),(max-height:645px){
  :root{--pad:12px}
  nav.plate{padding:3px;border-radius:22px}
@@ -138,7 +137,7 @@ header{z-index:5}
 <p>Zoom out in <b>Portrait</b> to see the face. Zoom in to gradually reveal all six systems in color. Select a layer on the right to highlight one system. Open <b>All</b> at the top to focus on a structure. Turn on <b>Labels</b> and select a landmark to zoom in.</p>
 <p>Drag to rotate. Pinch or scroll to zoom. Pan with two fingers or Shift and drag. Select the active layer again to reset its view.</p>
 <p>Choose <b>Auto</b> for natural movement or select a gesture to hold it. Pause freezes the pose, eye movement, neural signals and blood flow.</p>
-<p>In <b>Neuro</b>, turn off <b>Signals</b> to inspect the folds without flashes. In <b>Vessels</b>, open <b>All</b> to isolate arteries or veins. Brighter red arterial pulses travel toward the head; darker red venous pulses return toward the heart. Toggle <b>Flow</b> to see the vessel walls alone.</p>
+<p>In <b>Neuro</b>, turn off <b>Signals</b> to inspect the folds without flashes. In <b>Vessels</b>, open <b>All</b> to isolate arteries or veins. Brighter red arterial pulses travel toward the head; darker red venous pulses return toward the heart. The <b>Signals</b> and <b>Flow</b> settings also apply when you zoom into <b>Portrait</b>.</p>
 <p>In <b>Muscles</b>, the thin sheet over one side of the neck (the platysma) is cut away to show deeper structures. Select <b>Tongue</b> for a closer view of its attachments.</p>
 <p>The original head model is the reference for fitted illustrations of adult anatomy. The folds, fine branches, firing patterns and flow speeds are illustrative, not measurements or medical imaging. The model is processed locally.</p>
 <button id="done">Done</button>
@@ -147,7 +146,6 @@ header{z-index:5}
   <button id="effect" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>Signals</span></button>
   <div id="flowKey" hidden><span title="To the head" aria-label="Arteries to the head">↑ Arteries</span><span title="To the heart" aria-label="Veins to the heart">↓ Veins</span></div>
 </div>
-<div id="studyStatus" hidden class="plate" role="status"></div>
 <div id="loading" role="status">Preparing the portrait…</div>
 <script>globalThis[Symbol.for('cranial.study')]={generators:[]};</script>
 <script src="anatomy/geometry.js"></script>
@@ -535,9 +533,8 @@ async function start(){
    }return {color,depth,fb,make}
  }
  const portrait=target(),other=target(),selected=target();
- // Fine strands and thin lashes need subpixel coverage. Use one transient
- // multisampled target for the outside only. Keep the original single-sample
- // path on devices that cannot provide the required sample count.
+ // Reuse one multisampled target across the skin and all six systems, with
+ // a single-sample path on devices that cannot provide the required formats.
  const msaa=(()=>{
    const formats=[gl.RGBA8,gl.DEPTH_COMPONENT24];
    const modes=formats.map(f=>gl.getInternalformatParameter(gl.RENDERBUFFER,f,gl.SAMPLES));
@@ -598,7 +595,7 @@ async function start(){
  const study=detail.open({gl,cv,dist,fit,link,quad,camera,activeTex,createTexture,clear,msaa,portrait,selected,other,input});
  const titles=$$('[data-layer]').map(button=>button.textContent.trim());
  statusBox.textContent='Preparing anatomy · 0 of 6';
- await study.preload((id,total)=>{
+ await study.preload(slides,(id,total)=>{
    statusBox.textContent=`${titles[id]} ready · ${total} of 6`;
  });
  // Keep the loading screen in place until the GPU has also seen each material.
@@ -671,78 +668,45 @@ async function start(){
    const rot=[ca*cr-sa*sb*sr,ca*sr+sa*sb*cr,-sa*cb,-cb*sr,cb*cr,sb,sa*cr+ca*sb*sr,sa*sr-ca*sb*cr,ca*cb];
    const px=dist*zoom*Math.min(fitW/(.175+.037*sa*sa),fitH/.276);
    const shift=[2*(cx+panX)/width-1,1-2*(cy+panY+idle*.00062*px/dist*Math.sin(t*1.45))/height];
-   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
-   camera(surf,rot,px,shift,pivot);gl.uniform1i(surf.Map,0);gl.uniform4f(surf.Base,1,1,1,1);
-   gl.uniform2f(surf.Act,blink,smile*awake);
-   gl.uniform2f(surf.Look,lookX*(1.-glance*.81)+glance,lookY);
-   gl.uniform1f(surf.Brow,arch*awake);
-   activeTex(1,maps['map1.jpg']);gl.uniform1i(surf.Eye,1);
-   // The outside and orbital muscles share one gaze in every view.
+   // Both views share the camera, gaze, clock, and detailed geometry.
+   const look=[lookX*(1.-glance*.81)+glance,lookY];
    const key=layer?[layer,zone,px,shift,rot,pivot,cv.width,cv.height].join('|'):'';
-   const repaint=!layer||key!==cacheKey;cacheKey=key;
-   const detailed=layer&&study?.ready,waiting=layer&&study?.waiting;
-   const multisample=(!layer&&msaa&&msaa.ready);
-   gl.uniform1i(surf.Portrait,layer===0?1:0);
-   if(repaint||!detailed){
+   if(!layer||key!==cacheKey){
+     cacheKey=key;
+     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+     camera(surf,rot,px,shift,pivot);gl.uniform1i(surf.Map,0);
+     gl.uniform2f(surf.Act,blink,smile*awake);gl.uniform2fv(surf.Look,look);
+     gl.uniform1f(surf.Brow,arch*awake);gl.uniform1f(surf.Time,t);study.bindField(surf);
+     activeTex(1,maps['map1.jpg']);gl.uniform1i(surf.Eye,1);
+     gl.uniform1i(surf.Portrait,layer===0?1:0);
+     const multisample=!layer&&msaa?.ready;
      clear(multisample?msaa:portrait);
-     drawSet(parts.filter(p=>!p.system),0);
+     for(const p of head){
+       p.two?gl.disable(gl.CULL_FACE):gl.enable(gl.CULL_FACE);
+       gl.bindVertexArray(p.vao);activeTex(0,maps[p.texture]);
+       gl.drawElements(gl.TRIANGLES,p.size,p.type,0);
+     }
      if(multisample)msaa.finish(cv.width,cv.height);
    }
-   const level=exposure.valueAsNumber*.01;
-   const ratio=zoom/slides[layer][zone][4],amt=clamp(level*(1.11+.19*(ratio-1)),0,1);
-   let labelReveal=fade*amt*smooth(.32,.95,zoom),animated=true,settling=false;
-   if(detailed){
-     const ready=reduced.matches||!study.arrival?1:smooth(0,245,now-study.arrival);
-     settling=ready<1;
-     const mode=effectForView();
-     labelReveal=ready*fade*clamp(level/.8)*smooth(.32,.95,zoom);
-     animated=study.draw({key,zone,tags:slides[layer][zone][1],rot,px,shift,pivot,
-       look:[lookX*(1.-glance*.81)+glance,lookY],time:t,ppm:px*dpr/(dist*1000),
-       signals:mode==='signals'&&effects.signals,flow:mode==='flow'&&effects.flow,
-       reveal:labelReveal,context:(zone?.103:.206)*(1-smooth(1.04,2.44,ratio))});
+   const level=exposure.valueAsNumber*.01,ratio=zoom/slides[layer][zone][4];
+   const labelReveal=fade*clamp(level/.8)*smooth(.32,.95,zoom);
+   const mode=effectForView();
+   const view={key,layer,zone,tags:slides[layer][zone][1],rot,px,shift,pivot,look,
+     time:t,ppm:px*dpr/(dist*1000),signals:(!layer||mode==='signals')&&effects.signals,
+     flow:(!layer||mode==='flow')&&effects.flow,reveal:labelReveal,
+     context:(zone?.103:.206)*(1-smooth(1.04,2.44,ratio))};
+   let animated=true;
+   if(layer){
+     animated=study.draw(view);
    }else{
-     // Portrait keeps the original six-system composite. While geometry is
-     // being built, use the head as a placeholder, never the color-coded banks.
+     // Keep the original zoom curve and the skin-only view at normal distance.
      const reveal=level*smooth(1.16,2.60,zoom);
-     if(!layer){
-       if(reveal>0)renderAnatomy();
-     }else if(waiting){
-       labelReveal=0;animated=false;
-     }else{
-       // Basic view for a missing folder or unavailable WebGL resources.
-       if(repaint){
-         clear(other);
-         gl.colorMask(true,true,false,false);
-         drawSet(parts.filter(p=>p.system&&p.system!==5&&p.part!==11&&p.part!==12&&!category(p)),1);
-         gl.clear(gl.DEPTH_BUFFER_BIT);gl.colorMask(false,false,true,true);
-         drawSet(parts.filter(p=>p.system===5&&!category(p)),2);
-         gl.colorMask(true,true,true,true);
-       }
-       const orbital=(displayLayer===6||displayLayer===5)&&displayZone<=1;
-       const vision=displayLayer===4&&displayZone<=1;
-       const impulses=displayLayer===1&&displayZone<2;
-       if(repaint||orbital||vision||impulses){
-         clear(selected);drawSet(parts.filter(category),3);
-         if(orbital)drawSet(parts.filter(p=>p.part===11),displayLayer===6?4:5);
-       }
-       if(impulses){
-         camera(spark,rot,px,shift,pivot);
-         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.colorMask(true,true,true,false);
-         gl.uniform1f(spark.Time,t);gl.uniform1f(spark.Point,clamp(px/dist*.00084*dpr,1,9));
-         gl.bindVertexArray(paths);
-         gl.uniform1i(spark.Wire,1);gl.drawElements(gl.LINES,edges.length,gl.UNSIGNED_SHORT,0);
-         gl.uniform1i(spark.Wire,0);gl.drawArrays(gl.POINTS,0,132*22);
-         gl.disable(gl.BLEND);gl.depthMask(true);gl.colorMask(true,true,true,true);
-       }
-     }
+     if(reveal>0)study.renderAnatomy(view);
      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null);
      gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(final.pr);
-     [portrait.color,other.color,selected.color,selected.depth].forEach((tex,j)=>{
-       activeTex(j,tex);gl.uniform1i(final[['Head','Other','Selected','Depth'][j]],j)
-     });
-     gl.uniform1i(final.Layer,displayLayer);gl.uniform1f(final.Reveal,layer?labelReveal:reveal);
-     gl.uniform1f(final.Opacity,clamp((amt-.8)*2+1+.46*(ratio-1)+.20*(zoom-1),0,1.55));
-     gl.uniform2f(final.Pixel,1/cv.width,1/cv.height);
+     activeTex(0,portrait.color);gl.uniform1i(final.Head,0);
+     activeTex(1,other.color);gl.uniform1i(final.Other,1);
+     gl.uniform1f(final.Reveal,reveal);gl.uniform2f(final.Pixel,1/cv.width,1/cv.height);
      gl.drawArrays(gl.TRIANGLES,0,3);
    }
    $('#pins').hidden=!labels||!layer||labelReveal<.10;
@@ -751,9 +715,9 @@ async function start(){
    }
    if(!document.body.classList.contains('ready'))document.body.classList.add('ready');
    if(gl.fenceSync){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);submitted=performance.now();gl.flush()}
-   if(transition||f<1||settling||(motion&&animated))request()
+   if(transition||f<1||(motion&&animated))request()
  }
- function request(){if(!frame)frame=requestAnimationFrame(render)}
+ function request(){if(prepared&&!frame)frame=requestAnimationFrame(render)}
  function resize(){
    width=cv.clientWidth;height=cv.clientHeight;
    const k=Math.min(Math.max(window.devicePixelRatio||1,1.37),2.4,Math.sqrt((msaa?1850000:2400000)/(width*height)));
@@ -796,9 +760,8 @@ async function start(){
  }
  function show(n,j=0){
    if(layer!==n||zone!==j){fadeFrom=n&&layer ? .54:fade;layerAt=performance.now()}
-   closeMenu();selectedPin='';pinsKey='';layer=displayLayer=n;zone=displayZone=j;document.body.dataset.mode=n;
+   closeMenu();selectedPin='';pinsKey='';layer=n;zone=j;document.body.dataset.mode=n;
    exposure.value=levels[n];
-   study?.choose(n,$$('[data-layer]')[n].textContent.trim());
    syncEffects();
    $('#pins').hidden=!labels||!n;
    if(n){

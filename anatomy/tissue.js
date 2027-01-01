@@ -1,5 +1,5 @@
 // Refine the actual fitted structures, not a collection of replacement primitives.
-// The original bank buffers remain read-only and are still used by Portrait.
+// Fitted banks are read-only inputs; both Portrait and isolated views use the refined result.
 globalThis[Symbol.for('cranial.study')].generators.push(function tissue(K) {
   'use strict';
   const {abs, min, max, sqrt, sin, cos, atan2} = Math;
