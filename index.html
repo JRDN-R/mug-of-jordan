@@ -211,7 +211,7 @@ header{z-index:5}
 <h2>Exploring the portrait</h2>
 <p>Use the moon or sun to switch between torchlight and daylight. Pause holds the light still. This browser remembers your choice.</p>
 <p>Tap any combination of layers on the right. Tap a layer again to hide it. Your view stays in place, even when you turn off the last layer.</p>
-<p>With anatomy selected, tap <b>Portrait</b> to show or hide the original scan over it. <b>Portrait opacity</b> starts at 65%. Slide left to expose the anatomy or right to cover it. Only the scan changes.</p>
+<p>With anatomy selected, tap <b>Portrait</b> to show or hide the original scan over it. When you select your first anatomy layer, the <b>Portrait opacity</b> slider appears and moves from 100% to 50%. Slide left to expose the anatomy or right to cover it. Only the scan changes.</p>
 <p>In dark mode, the skull button toggles <b>Realistic anatomy</b>. It starts on. Try <b>Neuro</b> with <b>Bones</b>, then hide Bones to expose the brain. With Portrait alone, tap Portrait to recenter. Outside Realistic anatomy, zooming into the starting view gradually reveals all six systems.</p>
 <p>Drag to rotate. Pinch or scroll to zoom. Pan with two fingers or Shift and drag. Open <b>All</b> to focus on a structure, or turn on <b>Labels</b> and select a landmark to zoom in.</p>
 <p>Choose <b>Auto</b> for natural movement or select a gesture to hold it. Pause freezes the pose, eye movement, neural signals and blood flow.</p>
@@ -227,10 +227,10 @@ header{z-index:5}
     <button id="flow" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg>Flow</button>
     <div id="flowKey" hidden><span title="To the head" aria-label="Arteries to the head">↑ Arteries</span><span title="To the heart" aria-label="Veins to the heart">↓ Veins</span></div>
   </div>
-  <div id="mix" class="plate">
+  <div id="mix" hidden class="plate">
     <label for="portraitOpacity">Portrait opacity</label>
-    <input id="portraitOpacity" type="range" min="0" max="100" step="1" value="65" aria-valuetext="65%">
-    <output id="opacityValue" for="portraitOpacity">65%</output>
+    <input id="portraitOpacity" type="range" min="0" max="100" step="1" value="100" aria-valuetext="100%">
+    <output id="opacityValue" for="portraitOpacity">100%</output>
   </div>
 </div>
 <div id="loading" role="status">Preparing the portrait…</div>
@@ -641,7 +641,8 @@ async function start(){
      }
    }
  })();
- const portraitSlider=$('#portraitOpacity'),opacityValue=$('#opacityValue');
+ const opacityPanel=$('#mix'),portraitSlider=$('#portraitOpacity'),opacityValue=$('#opacityValue');
+ let opacityRevealed=false,opacityIntroAt=null;
  const reduced=matchMedia('(prefers-reduced-motion:reduce)');
  // Only the internal systems belong in the depth-tested set. The scan has
  // independent visibility and opacity, even when a structure has focus.
@@ -724,6 +725,15 @@ async function start(){
  function render(now){
    frame=0;now=performance.now();
    if(gl.isContextLost())return;
+   if(opacityIntroAt!==null){
+     const progress=reduced.matches?1:smooth(350,1250,now-opacityIntroAt);
+     const value=Math.round(mix(100,50,progress));
+     if(value!==portraitSlider.valueAsNumber){
+       portraitSlider.value=value;
+       syncOpacity();
+     }
+     if(progress===1)opacityIntroAt=null;
+   }
    if(fence){
      if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){request();return}
      gl.deleteSync(fence);fence=null;
@@ -833,7 +843,7 @@ async function start(){
    }
    if(!document.body.classList.contains('ready'))document.body.classList.add('ready');
    if(gl.fenceSync){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}
-   if(transition||f<1||(motion&&animated))request()
+   if(transition||opacityIntroAt!==null||f<1||(motion&&animated))request()
  }
  function request(){if(prepared&&!frame)frame=requestAnimationFrame(render)}
  function sizeTargets(){
@@ -894,7 +904,16 @@ async function start(){
    const ids=[...layers].sort();
    selection=ids.length?ids.join(',')+'|'+layer+':'+zone:'';
    closeMenu();pinsKey='';document.body.dataset.mode=layer;
-   $('#mix').hidden=!portraitOn;
+   const firstLayer=layer&&!opacityRevealed;
+   if(firstLayer)opacityRevealed=true;
+   opacityPanel.hidden=!portraitOn||!opacityRevealed;
+   if(firstLayer){
+     if(reduced.matches)portraitSlider.value=50;
+     else{
+       opacityPanel.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});
+       opacityIntroAt=performance.now();
+     }
+   }
    syncOpacity();syncEffects();
    $('#pins').hidden=true;
    $$('[data-layer]').forEach((button,id)=>{
@@ -946,7 +965,7 @@ async function start(){
    // Return to a visible scan rather than an empty canvas after the last layer.
    if(!layers.size){
      portraitOn=true;
-     if(!portraitSlider.valueAsNumber)portraitSlider.value=portraitSlider.defaultValue;
+     if(!portraitSlider.valueAsNumber)portraitSlider.value=65;
    }
    syncLayers();
    if(!id)go(...slides[0][0].slice(2));
@@ -992,7 +1011,9 @@ async function start(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
  $('#tag').onclick=()=>{labels=!labels;pinsKey='';$('#tag').setAttribute('aria-pressed',String(labels));$('#pins').hidden=!labels;document.body.classList.toggle('labeled',labels);request()};
  $('#info').onclick=()=>$('#infoBox').showModal();$('#done').onclick=()=>$('#infoBox').close();
- portraitSlider.oninput=()=>{syncOpacity();request()};
+ portraitSlider.value=portraitSlider.defaultValue;
+ portraitSlider.onpointerdown=()=>{opacityIntroAt=null};
+ portraitSlider.oninput=()=>{opacityIntroAt=null;syncOpacity();request()};
  $$('[data-layer]').forEach((el,k)=>{
    if(k)el.title='Toggle '+titles[k];
    el.onclick=()=>toggleLayer(k);
