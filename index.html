@@ -964,7 +964,10 @@ async function start(){
  window.addEventListener('resize',resize);
  setMotion(motion);resize()
 }
-start().catch(e=>{console.error(e);statusBox.textContent='Open the downloaded HTML in a modern browser. '+e.message});
+start().catch(e=>{
+  console.error(e);statusBox.setAttribute('role','alert');
+  statusBox.textContent='Could not prepare the atlas. '+e.message;
+});
 
 
 </script></body></html>

@@ -212,40 +212,47 @@
       }
       gl.viewport(0,0,cv.width,cv.height);
     }
-    function resolve(from,to){
+    function resolve(from,to,rect=[0,0,cv.width,cv.height]){
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,from.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,to.fb);
-      gl.blitFramebuffer(0,0,cv.width,cv.height,0,0,cv.width,cv.height,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);
+      gl.blitFramebuffer(...rect,...rect,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);
+      if(from===msaa)gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.DEPTH_ATTACHMENT,gl.COLOR_ATTACHMENT0]);
       gl.bindFramebuffer(gl.FRAMEBUFFER,to.fb);
     }
-    // Skip entire material batches outside a close-up. Bounds include room
-    // for moving attachments and sub-pixel coverage at the edge of the image.
-    function inFrame(m,view){
+    // Bound the expensive resolve and contact shading to the on-screen tissue
+    // in each Portrait pass. Allow for moving attachments, sparks and AO taps.
+    function inFrame(m,view,rect){
       const {lo,hi}=m,{rot:r,pivot:p,ppm,shift}=view;
       const x=(lo[0]+hi[0])*.5-p[0],y=(lo[1]+hi[1])*.5-p[1],z=(lo[2]+hi[2])*.5-p[2];
       const a=(hi[0]-lo[0])*.5+2,b=(hi[1]-lo[1])*.5+2,c=(hi[2]-lo[2])*.5+2;
       const d=dist*1000,depth=d-(r[2]*x+r[5]*y+r[8]*z);
       const spread=Math.abs(r[2])*a+Math.abs(r[5])*b+Math.abs(r[8])*c;
+      const near=Math.max(1,depth-spread),far=depth+spread;
       for(let i=0;i<2;++i){
         const t=r[i]*x+r[i+3]*y+r[i+6]*z, w=Math.abs(r[i])*a+Math.abs(r[i+3])*b+Math.abs(r[i+6])*c;
-        const k=2*ppm*d/(i?cv.height:cv.width);
-        if((t-w)*k>(1-shift[i])*depth+Math.abs(1-shift[i])*spread ||
-           (t+w)*k<(-1-shift[i])*depth-Math.abs(1+shift[i])*spread)return false;
+        const size=i?cv.height:cv.width,origin=(1+shift[i])*size*.5;
+        const left=Math.max(0,Math.floor(origin+(t-w)*ppm*d/(t<w?near:far))-44);
+        const right=Math.min(size,Math.ceil(origin+(t+w)*ppm*d/(t>-w?near:far))+44);
+        if(right<=left)return false;
+        rect[i]=Math.min(rect[i],left);rect[i+2]=Math.max(rect[i+2],right);
       }
       return true;
     }
     function paint(scene,view){
+      const rect=[cv.width,cv.height,0,0];
+      const visible=scene.body.filter(m=>inFrame(m,view,rect));
+      if(scene.weight&&!visible.length)return null;
       const target=msaa?.ready?msaa:selected;
       gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
       clear(target);camera(surface,view.rot,view.px,view.shift,view.pivot);setLight(surface,scene,view.look);
       bindField(surface);activeTex(5,lightMap);gl.uniform1i(surface.LightMap,5);
       gl.uniformMatrix3fv(surface.LightRot,false,lightRot);gl.uniform4fv(surface.Tile,scene.tile);
       gl.uniform1f(surface.Time,view.time);gl.uniform1i(surface.Flow,view.flow?1:0);
-      for(const m of scene.body){
-        if(!inFrame(m,view))continue;
+      for(const m of visible){
         gl.uniform1i(surface.NearSide,scene.weight&&m.nearSide?1:0);
         issue(m,surface);
       }
-      if(target!==selected)resolve(target,selected);
+      if(target!==selected)resolve(target,selected,scene.weight?rect:undefined);
+      return rect;
     }
     function activity(scene,view){
       gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
@@ -282,9 +289,13 @@
       // Independent depth for each system, then one blend per visible surface.
       // Never apply opacity per triangle, or the densest tissue wins.
       for(const scene of composite){
-        paint(scene,view);
+        const bounds=paint(scene,view);
+        if(!bounds)continue;
+        const [x,y,right,top]=bounds;
+        gl.enable(gl.SCISSOR_TEST);gl.scissor(x,y,right-x,top-y);
         if(view.signals&&scene.signals.length)activity(scene,view);
         present(scene,view,selected.color);
+        gl.disable(gl.SCISSOR_TEST);
       }
     }
     async function warmup(){
