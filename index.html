@@ -484,7 +484,7 @@ async function start(){
  let motion=!reduced.matches,labels=false,layer=0,zone=0;
  let width,height,cx,cy,fitW,fitH,dpr;
  let a=-5*rad,b=-1.4*rad,zoom=1,panX=0,panY=0,pivot=[2,-15,0],transition=null;
- let selectedPin='',pinPoint=null,pinsKey='',cacheKey='',fade=0,clock=0,last=0,frame=0,fence=null,submitted=0;
+ let selectedPin='',pinPoint=null,pinsKey='',cacheKey='',fade=0,clock=0,last=0,frame=0,fence=null;
  let layerAt=0,fadeFrom=0;
  let pose=0,gesture=[0,0,0,0],sourcePose=gesture.slice(),poseAt=0,poseDuration=0;
  const slides=[
@@ -513,11 +513,16 @@ async function start(){
  await study.preload(slides,(id,total)=>{
    statusBox.textContent=`${titles[id]} ready · ${total} of 6`;
  });
- // Keep the loading screen in place until the GPU has also seen each material.
+ // Use a small offscreen buffer while preparing the shader programs. If
+ // even this pass takes several seconds, limit the simultaneous six-system
+ // overlay to a smaller pixel budget. The scan itself stays full resolution.
+ let slowOverlay=false,compact=false;
  statusBox.textContent='Lighting the portrait…';
  let prepared=false;
  resize();
+ const warmStart=performance.now();
  await study.warmup();
+ slowOverlay=performance.now()-warmStart>4500;
  prepared=true;
  function effectForView(){
    if(layer===1&&zone<2)return 'signals';
@@ -540,8 +545,9 @@ async function start(){
  };
  function render(now){
    frame=0;now=performance.now();
+   if(gl.isContextLost())return;
    if(fence){
-     if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED&&performance.now()-submitted<10000){request();return}
+     if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){request();return}
      gl.deleteSync(fence);fence=null;
    }
    if(motion&&last)clock+=Math.min(160,now-last)*.001;
@@ -551,6 +557,13 @@ async function start(){
      a=q.a+w*q.da;b=q.b+w*q.db;zoom=mix(q.q,q.zoom,w);
      panX=q.px*(1-w);panY=q.py*(1-w);pivot=q.piv.map((v,j)=>mix(v,q.focus[j],w));
      if(f>=1)transition=null
+   }
+   // A return from a magnified study passes through close zoom levels.
+   // Only a deliberate Portrait zoom should draw all six systems.
+   const reveal=layer||transition?0:exposure.valueAsNumber*.01*smooth(1.16,2.60,zoom);
+   if(compact!==(slowOverlay&&reveal>0)){
+     compact=slowOverlay&&reveal>0;
+     sizeTargets();
    }
    let f=reduced.matches?1:smooth(0,465,now-layerAt);
    fade=layer?mix(fadeFrom,1,f):0;
@@ -614,8 +627,6 @@ async function start(){
    if(layer){
      animated=study.draw(view);
    }else{
-     // Keep the original zoom curve and the skin-only view at normal distance.
-     const reveal=level*smooth(1.16,2.60,zoom);
      if(reveal>0)study.renderAnatomy(view);
      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null);
      gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(final.pr);
@@ -629,19 +640,23 @@ async function start(){
      landmarks(rot,px,shift);pinsKey=key;
    }
    if(!document.body.classList.contains('ready'))document.body.classList.add('ready');
-   if(gl.fenceSync){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);submitted=performance.now();gl.flush()}
+   if(gl.fenceSync){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}
    if(transition||f<1||(motion&&animated))request()
  }
  function request(){if(prepared&&!frame)frame=requestAnimationFrame(render)}
- function resize(){
-   width=cv.clientWidth;height=cv.clientHeight;
-   const k=Math.min(Math.max(window.devicePixelRatio||1,1.37),2.4,Math.sqrt((msaa?1850000:2400000)/(width*height)));
+ function sizeTargets(){
+   const budget=!prepared?64000:compact?410000:msaa?1850000:2400000;
+   const k=Math.min(Math.max(window.devicePixelRatio||1,1.37),2.4,Math.sqrt(budget/(width*height)));
    if(k!==dpr||cv.width!==Math.round(width*k)||cv.height!==Math.round(height*k)){
      cacheKey='';dpr=k;cv.width=Math.round(width*k);cv.height=Math.round(height*k);
      for(const target of [portrait,other,selected])target.make(cv.width,cv.height);
      if(msaa)msaa.make(cv.width,cv.height);
      gl.viewport(0,0,cv.width,cv.height);
    }
+ }
+ function resize(){
+   width=cv.clientWidth;height=cv.clientHeight;
+   sizeTargets();
    const rail=$('nav').getBoundingClientRect(),head=$('header').getBoundingClientRect();
    const wide=width>950||width>height*1.32;
    const left=wide?0:5, right=wide?width:rail.left-5;
