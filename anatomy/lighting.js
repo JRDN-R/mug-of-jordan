@@ -66,7 +66,7 @@ uniform sampler3D uField;
 uniform sampler2DShadow uLightMap;
 uniform vec4 uTile;
 uniform float uTime;
-uniform bool uFlow,uNearSide;
+uniform bool uFlow,uNearSide,uDark;
 out vec4 frag;
 ${S.materialSource}
 
@@ -157,6 +157,11 @@ void main(){
     gloss*=.22*(1.-.93*iris);
   }
   color+=gloss*m.wet*sq(1.-.91*occ);
+  if(uDark){
+    // Keep the tissues distinct under a gentler version of the side light.
+    float warm=sat(dot(base,normalize(vec3(-.87,.02,.54))))*mix(.48,1.,shadow);
+    color*=vec3(.54,.52,.53)+vec3(.61,.36,.14)*warm;
+  }
   float opacity=smoothstep(-142.,-109.,vP.y);
   // In the composite, keep the far cheek and scalp from printing through
   // the near side of the head. Isolated views still show the complete tree.
@@ -237,6 +242,7 @@ uniform highp sampler2D uDepth;
 uniform vec2 uPixel;
 uniform float uReveal,uContext,uPPM,uDist,uWeight;
 uniform bool uShaded;
+uniform float uTorch;
 out vec4 frag;
 float depthMM(vec2 pos){return uDist*1000./(1.5-texture(uDepth,pos).r);}
 float slope(float a,float b){return abs(a)<abs(b)?a:b;}
@@ -270,14 +276,16 @@ void main(){
   // Stack a single resolved, premultiplied surface per system.
   if(uWeight>0.){frag=surface*uWeight;return;}
   float falloff=smoothstep(.09,.81,length((uv-.5)*vec2(1.,1.07)));
-  vec3 bg=mix(vec3(1.,.996,.973),vec3(.892,.915,.911),falloff);
+  bool night=uTorch>0.;
+  vec3 bg=night?vec3(0.):mix(vec3(1.,.996,.973),vec3(.892,.915,.911),falloff);
   vec4 face=texture(uHead,uv);
   bool eye=face.a>.104 && face.a<.116;
   float skin=eye ? 1. : clamp((face.a-.16)/.84,0.,1.);
   vec3 original=mix(bg,face.rgb,skin);
   float lum=dot(face.rgb,vec3(.235,.626,.139));
-  vec3 guide=mix(vec3(lum),face.rgb,.31);
-  vec3 surround=mix(bg,guide,uContext*skin);
+  vec3 guide=mix(vec3(lum),face.rgb,night?.65:.31);
+  vec3 surround=mix(bg,guide,uContext*skin*(night?1.65:1.));
+  if(night)surface.rgb*=1.+(uTorch-1.)*(1.-uv.x)*vec3(.48,.34,.21);
   // The resolved color is premultiplied. Do not print eyes, skin or other
   // systems through the selected structure, including at subpixel edges.
   vec3 study=surface.rgb+surround*(1.-surface.a);

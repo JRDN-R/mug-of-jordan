@@ -1,9 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#eef1ef">
+<meta name="theme-color" content="#000000">
+<script>
+// Read the preference before the loading screen paints, including in private tabs.
+try{
+  if(localStorage.getItem('head-atlas-theme')==='light'){
+    document.documentElement.dataset.theme='light';
+    document.querySelector('meta[name="theme-color"]').content='#eef1ef';
+  }
+}catch{}
+</script>
 <title>Head atlas · J-Dog</title>
 <style>
 :root{--ink:#1d3434;--dim:#536464;--hair:rgba(40,66,64,.1);--pad:clamp(15px,2.35vw,38px);--t:max(var(--pad),env(safe-area-inset-top));--b:max(15px,env(safe-area-inset-bottom));--l:max(var(--pad),env(safe-area-inset-left));--r:max(var(--pad),env(safe-area-inset-right));font:500 14px -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif;color:var(--ink)}
@@ -19,6 +28,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #589c94;outline-offse
 button:active{transform:scale(.965)}@media(hover:hover){button:hover{background:#1a363410}}
 button[aria-pressed=true]{color:white;background:#1c3938}
 button.round{height:40px;width:40px;min-width:40px;padding:0}
+#theme svg{width:21px;height:21px;stroke-width:1.6}
+#theme[aria-pressed=true] .sun,#theme[aria-pressed=false] .moon{display:none}
 .plate{border-radius:28px;background:rgba(255,255,253,.88);border:1px solid #ffffffda;box-shadow:0 2px 7px #13292409,0 6px 33px #182b260c,inset 0 0 0 .6px var(--hair);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:4px;display:flex;gap:1px;align-items:center}
 header{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 header>*{pointer-events:auto}
@@ -60,7 +71,7 @@ header{z-index:5}
 #flowKey span:last-child:before,#zones button[data-flow="vein"]:before{background:#661927}
 @media(max-width:500px){#flowKey{gap:9px;padding:0 7px;font-size:11px}#activity button{min-height:32px;padding:0 10px}}
 @media(max-width:420px){#activity svg{display:none}#activity{border-radius:20px}#flowKey{padding:4px 7px}}
-@media(prefers-reduced-motion:reduce){#loading:before{animation:none}}
+@media(prefers-reduced-motion:reduce){#loading:before{animation:none}button{transition:none}}
 @media(max-width:830px),(max-height:645px){
  :root{--pad:12px}
  nav.plate{padding:3px;border-radius:22px}
@@ -71,25 +82,34 @@ header{z-index:5}
 }
 @media(max-width:580px){
  :root{--pad:9px;--t:max(13px,env(safe-area-inset-top))}
- h1{font-size:24px;white-space:nowrap}
+ header>.plate{flex-shrink:0}
+ h1{min-width:0;font-size:clamp(19px,5.3vw,24px);white-space:nowrap}
  button{padding:0 9px}
  #pins .pin{font-size:10.5px;padding:5px 7px}
  #tag span{display:none}
- #structure span{white-space:nowrap;max-width:calc(100vw - 322px);overflow:hidden;text-overflow:ellipsis}
+ #structure span{white-space:nowrap;max-width:calc(100vw - 355px);min-width:38px;overflow:hidden;text-overflow:ellipsis}
  #poses,#zones{left:auto;right:-16px}
 }
-@media(max-width:398px){
- h1{font-size:21px;gap:5px}h1 svg{width:22px;height:22px}
- #structure span{max-width:calc(100vw - 300px)}
+@media(max-width:419px){
+ h1{font-size:20px;gap:5px}h1 svg{width:20px;height:20px}
+ #structure span{max-width:calc(100vw - 337px)}
+}
+@media(max-width:388px){
+ h1 svg{display:none}
+ #structure span{max-width:calc(100vw - 316px)}
 }
 @media(max-width:374px){
  #pose svg{display:none}#pose{padding:0 7px}
  #structure{gap:3px}
- #structure span{max-width:calc(100vw - 284px)}
  #tag{padding:0 6px}.vline{margin:0 2px}
  nav button{width:48px;font-size:10px}
 }
-@media(max-width:344px){h1 svg{display:none}#structure span{max-width:calc(100vw - 257px)}}
+@media(max-width:359px){
+ h1{font-size:18px}
+ header button.round{width:34px;min-width:34px}
+ #structure span{max-width:calc(100vw - 290px);min-width:28px}
+}
+@media(max-width:319px){h1{display:none}header{justify-content:flex-end}}
 @media(max-height:555px){
  :root{--t:max(7px,env(safe-area-inset-top));--b:max(7px,env(safe-area-inset-bottom))}
  h1{display:none}
@@ -99,6 +119,34 @@ header{z-index:5}
  nav button svg{height:18px;width:18px}
  #poses,#zones{left:-2px;right:auto}
 }
+:root[data-theme=dark]{color-scheme:dark;--ink:#f3e8d8;--dim:#bead9b;--hair:#fdcf9230;--ember:#ffc385;--glass:rgba(20,18,17,.87);background:#000}
+[data-theme=dark] body,[data-theme=dark] #loading{background:#000;color:var(--ink)}
+[data-theme=dark] #loading:before{border-color:#e6aa642b;border-top-color:var(--ember)}
+[data-theme=dark] h1{color:#f0e4d3;text-shadow:0 1px 6px #000,0 0 16px #000}
+[data-theme=dark] h1 svg,[data-theme=dark] #theme{color:var(--ember)}
+[data-theme=dark] .plate,[data-theme=dark] #mix,[data-theme=dark] #infoBox,[data-theme=dark] #zones,[data-theme=dark] #poses{
+  background:var(--glass);color:var(--ink);border-color:var(--hair);box-shadow:0 6px 28px #0005
+}
+[data-theme=dark] #infoBox,[data-theme=dark] #zones,[data-theme=dark] #poses{background:#151311}
+[data-theme=dark] #infoBox::backdrop{background:#0009}
+[data-theme=dark] .vline{border-color:var(--hair)}
+[data-theme=dark] button:focus-visible,[data-theme=dark] input:focus-visible{outline-color:var(--ember)}
+[data-theme=dark] #mix input{accent-color:var(--ember)}
+[data-theme=dark] #pins svg path[stroke="#fff"]{stroke:#080604}
+[data-theme=dark] #pins svg path[stroke="#243c3e"]{stroke:#f2bc80}
+[data-theme=dark] #pins svg circle{fill:var(--ember);stroke:#17110e}
+[data-theme=dark] #pins .pin,[data-theme=dark] #source{color:var(--ink);background:#25211eed;box-shadow:inset 0 0 0 1px var(--hair)}
+@media(hover:hover){
+ [data-theme=dark] button:hover,[data-theme=dark] #pins .pin:hover{background-color:#edba7d1a}
+}
+[data-theme=dark] button[aria-pressed=true],[data-theme=dark] #pins .pin[aria-pressed=true]{
+ color:#ffe4c2;background:#4c301d;box-shadow:inset 0 0 0 1px #f6b06663
+}
+[data-theme=dark] nav button[aria-pressed=true] svg{color:var(--ember)}
+[data-theme=dark] #theme[aria-pressed=true]{background:#ffc38018;box-shadow:none}
+[data-theme=dark] #done{background:var(--ember);color:#24160b}
+[data-theme=dark] #flowKey span:before,[data-theme=dark] #zones button[data-flow]:before{background:#ff7750}
+[data-theme=dark] #flowKey span:last-child:before,[data-theme=dark] #zones button[data-flow="vein"]:before{background:#ba4356}
 </style>
 </head>
 <body data-mode="0">
@@ -118,6 +166,10 @@ header{z-index:5}
 </div>
 <button id="tag" aria-label="Anatomy labels" title="Anatomy labels" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.5"/><path d="m8 15 5-6h8m-6-4h6"/></svg><span>Labels</span></button>
 <i class="vline"></i>
+<button id="theme" class="round" type="button" aria-label="Dark mode" aria-pressed="true" title="Switch to light mode">
+  <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/><path d="M17.4 2.9v5.6m-2.8-2.8h5.6"/></svg>
+  <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+</button>
 <button id="motion" title="Pause motion" aria-label="Pause motion" class="round"></button>
 <button id="info" title="About this model" aria-label="About this model" class="round"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button>
 </div>
@@ -136,6 +188,7 @@ header{z-index:5}
 <label id="mix" hidden>Reveal<input type="range" aria-label="Reveal internal anatomy" id="exposure" min="0" max="100" value="50"></label>
 <dialog id="infoBox">
 <h2>Exploring the portrait</h2>
+<p>Use the moon or sun to switch between torchlight and daylight. Pause holds the light still. This browser remembers your choice.</p>
 <p>Tap any combination of layers on the right. Tap a layer again to hide it. Your view stays in place, even when you turn off the last layer.</p>
 <p>Tap <b>Portrait</b> to clear all layers and return to the starting view. Zoom in from there to gradually reveal all six systems.</p>
 <p>Drag to rotate. Pinch or scroll to zoom. Pan with two fingers or Shift and drag. Open <b>All</b> to focus on a structure, or turn on <b>Labels</b> and select a landmark to zoom in.</p>
@@ -159,8 +212,8 @@ header{z-index:5}
 <script src="anatomy/vessels.js"></script>
 <script src="anatomy/orbits.js?v=jdog1"></script>
 <script src="anatomy/materials.js?v=jdog1"></script>
-<script src="anatomy/lighting.js?v=layers1"></script>
-<script src="anatomy/study.js?v=layers1"></script>
+<script src="anatomy/lighting.js?v=torch1"></script>
+<script src="anatomy/study.js?v=torch1"></script>
 <script src="anatomy/scan.js"></script>
 <script>
 'use strict';
@@ -169,6 +222,15 @@ const cv=$('canvas'), statusBox=$('#loading'), rad=Math.PI/180,meta=[[],[[1,"man
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,t)=>a+(b-a)*t;
 function smooth(a,b,v){let x=clamp((v-a)/(b-a));return x*x*(3-2*x)}
 const detail=globalThis[Symbol.for('cranial.study')];
+const themeButton=$('#theme');
+let dark=document.documentElement.dataset.theme==='dark';
+function syncTheme(){
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  $('meta[name="theme-color"]').content=dark?'#000000':'#eef1ef';
+  themeButton.setAttribute('aria-pressed',String(dark));
+  themeButton.title=dark?'Switch to light mode':'Switch to dark mode';
+}
+syncTheme();
 const VERT=`#version 300 es
 precision highp float;
 precision highp int;
@@ -235,6 +297,7 @@ in vec3 vOriginal;
 in vec4 vSky;
 uniform vec2 uAct;
 uniform bool uPortrait;
+uniform vec4 uTorch;
 uniform highp sampler2D uMap,uEye;
 uniform mat3 uRot;
 vec3 projectEye(vec2 p){
@@ -260,11 +323,13 @@ void main(){
   vec3 fill=normalize(vec3(.83,.16,.75));
   vec3 rim=normalize(vec3(.83,.52,-.62));
   float horizon=pow(max(0.,1.-view),3.);
-  vec4 albedo=texture(uMap,vUV,-.26);
+  bool night=uTorch.w>0.;
+  vec4 albedo=texture(uMap,vUV,night?-.68:-.26);
   fadeNeck*=albedo.a;
   vec3 color=albedo.rgb;
   vec3 grain=color-texture(uMap,vUV,1.65).rgb;
-  color+=.135*clamp(grain,vec3(-.04),vec3(.04));
+  if(night)color+=.78*clamp(grain,vec3(-.063),vec3(.063));
+  else color+=.135*clamp(grain,vec3(-.04),vec3(.04));
   float front=smoothstep(58.,82.,q.z);
   float eyeMask=0.,lash=0.,lid=0.;
   if(q.z>64.&&xy.x>13.&&xy.x<56.&&xy.y> -12.&&xy.y<13.){
@@ -313,6 +378,65 @@ void main(){
   float skin=clamp((1.-hair)*smoothstep(.035,.28,color.r)*(1.-.60*beard)*(1.-.74*browLine),0.,1.);
   vec3 dome=uRot*normalize(vec3(q.x/101.,(q.y+17.)/151.,(q.z+2.)/126.));
   vec3 d=normalize(mix(n,dome,.165*skin*front));
+  if(night){
+    // Work in head-relative millimetres. The source stays to camera left
+    // as the model turns, independent of the selected pivot and zoom.
+    vec3 p=uRot*q;
+    vec3 toFlame=uTorch.xyz-p;
+    vec3 fire=normalize(toFlame);
+    vec3 soft=normalize(vec3(.08,.32,1.));
+    float attenuation=20800./(dot(toFlame,toFlame)+4700.);
+    float flicker=attenuation*uTorch.w;
+    float direct=max(0.,(dot(d,fire)+.14)/1.14);
+    float facing=max(dot(d,soft),0.);
+    float shade=clamp(.94*vSky.a+.83*dot(fire,vSky.xyz),0.,.85);
+    float ambient=clamp(.89*vSky.a+.72*dot(soft,vSky.xyz),0.,.86);
+    vec3 amber=vec3(.92,.375,.074);
+    vec3 lit=(vec3(.015,.008,.009)+vec3(.254,.188,.185)*pow(facing,1.9))*(1.-ambient);
+    float pool=1.-.39*smoothstep(0.,79.,p.y);
+    lit+=amber*flicker*direct*(1.-shade)*pool;
+    // Keep a small reflected edge opposite the flame, and let the neck
+    // and crown fall away into black without outlining the silhouette.
+    lit+=vec3(.055,.057,.064)*power(d,normalize(vec3(.76,.47,-.43)),3.);
+    lit*=mix(vec3(1.),vec3(.365,.52,.66),hair);
+    float socket=oval(xy,vec2(36.,5.),vec2(25.,9.))*front;
+    lit*=1.-.18*browLine-.41*socket*(1.-.65*lid);
+    lit+=vec3(.059,.034,.027)*max(-d.y,0.)*(1.-shade);
+    float underChin=smoothstep(-156.,-101.,q.y);
+    float cheek=oval(xy,vec2(46.,-28.),vec2(28.,26.))*front;
+    float nose=oval(xy,vec2(0.,-40.),vec2(15.,11.))*front;
+    vec3 h=normalize(v+fire);
+    float oil=(.021+.025*cheek+.078*nose)*skin+.01*hair;
+    float detail=1.+clamp(grain.g*9.,-.44,.58);
+    vec3 spec=vec3(1.,.54,.23)*flicker*power(n,h,36.)*(1.-shade);
+    spec+=vec3(.59,.63,.74)*power(n,normalize(v+soft),52.)*(1.-ambient);
+    vec3 result=max(color,vec3(0.))*lit+oil*spec*detail;
+    result+=vec3(.051,.055,.066)*nose*power(n,normalize(v+vec3(.07,.18,.96)),22.);
+    // Preserve each scanned iris. The tiny, warmer corneal reflection on
+    // the lit side is clipped by the moving lids as the eye closes.
+    if(eyeMask>0.){
+      vec2 pupil=q.x>0.?vec2(35.52,-.77):vec2(-37.23,.83);
+      vec2 delta=q.xy-pupil;
+      vec3 reflection=transpose(uRot)*h;
+      vec2 spot=delta-reflection.xy*6.5-vec2(.24,1.35);
+      float glint=exp(-dot(spot,spot*vec2(5.,3.7)))+.065*exp(-dot(spot,spot)/1.55);
+      glint+=.31*oval(spot,vec2(1.36,.48),vec2(.23,.33));
+      float reach=smoothstep(.08,.72,dot(n,fire)+.17)*min(1.,flicker);
+      float irisMask=1.-smoothstep(4.55,5.95,length(delta));
+      vec3 iris=max(vec3(0.),albedo.rgb+clamp(grain,vec3(-.03),vec3(.03))*.62);
+      iris*=vec3(.166,.145,.144)+amber*.32*reach;
+      iris*=1.-.44*irisMask;
+      iris+=glint*vec3(2.,1.65,1.02)*reach;
+      result=mix(result,iris,eyeMask*(1.-lid));
+    }
+    result*=mix(.17,1.,underChin);
+    float bounce=oval(p.xy,vec2(-26.,-154.),vec2(37.,24.))*smoothstep(-18.,36.,p.z);
+    result+=vec3(.295,.092,.03)*color*flicker*bounce*(1.-.8*shade);
+    vec3 rgb=srgb(max(vec3(0.),result-.002));
+    fadeNeck*=smoothstep(-193.,-143.,q.y);
+    frag=uPortrait?vec4(rgb*fadeNeck,fadeNeck):vec4(rgb,eyeMask>.5?.11:.16+.84*fadeNeck);
+    return;
+  }
   float left=dot(d,key),right=dot(d,fill);
   vec3 kw=(vec3(left)+vec3(.61,.47,.405))/vec3(1.61,1.47,1.405);
   vec3 area=.5*(kw+sqrt(kw*kw+.015));
@@ -350,9 +474,10 @@ in vec2 uv;
 uniform sampler2D uHead,uOther;
 uniform vec2 uPixel;
 uniform float uReveal;
+uniform bool uDark;
 out vec4 frag;
 void main(){
- vec3 bg=mix(vec3(1.,.996,.973),vec3(.892,.915,.911),smoothstep(.09,.81,length((uv-.5)*vec2(1.,1.07))));
+ vec3 bg=uDark?vec3(0.):mix(vec3(1.,.996,.973),vec3(.892,.915,.911),smoothstep(.09,.81,length((uv-.5)*vec2(1.,1.07))));
  vec4 face=texture(uHead,uv);
  vec3 rgb=face.rgb+bg*(1.-face.a);
  // Keep the original high-contrast coverage around thin strands and eyelashes.
@@ -364,7 +489,9 @@ void main(){
  vec4 avg=(tl+br+tr+bl)*.25;
  vec3 soft=avg.rgb+bg*(1.-avg.a);
  float edge=smoothstep(.014,.108,abs(rgb.g-soft.g));
- rgb=mix(rgb,soft,.66*edge);
+ // Keep real skin and stubble texture while softening the silhouette.
+ if(uDark)rgb+=.42*clamp(rgb-soft,vec3(-.042),vec3(.042))*(1.-edge)*face.a;
+ rgb=mix(rgb,soft,(uDark?.19:.66)*edge);
  if(uReveal>0.){
    // The detailed renderer has already applied coverage, light and shadows.
    vec4 anatomy=texture(uOther,uv);
@@ -531,6 +658,12 @@ async function start(){
  await study.warmup();
  slowOverlay=performance.now()-warmStart>4500;
  prepared=true;
+ themeButton.onclick=()=>{
+   dark=!dark;
+   syncTheme();
+   try{localStorage.setItem('head-atlas-theme',document.documentElement.dataset.theme)}catch{}
+   request();
+ };
  function syncEffects(){
    const signals=layers.has(1)&&(layer!==1||zone<2);
    const flow=layers.has(3)||(layer===1&&zone===3);
@@ -608,13 +741,19 @@ async function start(){
    const shift=[2*(cx+panX)/width-1,1-2*(cy+panY+sway[3]*px/dist)/height];
    // Both views share the camera, gaze, clock, and detailed geometry.
    const look=[lookX*(1.-glance*.81)+glance,lookY];
-   const key=layer?[selection,px,shift,rot,pivot,cv.width,cv.height].join('|'):'';
+   // The source wanders and flickers at different rates. Both use the
+   // gesture clock so Pause and reduced motion hold the light still.
+   const sin=Math.sin;
+   const swayX=sin(1.27*t+.56*sin(2.1*t)),swayY=sin(2.34*t+.35*sin(4.23*t));
+   const pulse=1+.048*sin(t*3.11)+.028*sin(t*7.43+swayX)+.017*sin(t*13.9+swayY);
+   const key=layer?[selection,dark,px,shift,rot,pivot,cv.width,cv.height].join('|'):'';
    if(!layer||key!==cacheKey){
      cacheKey=key;
      gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
      camera(surf,rot,px,shift,pivot);gl.uniform1i(surf.Map,0);
      gl.uniform2f(surf.Act,blink,smile*awake);gl.uniform2fv(surf.Look,look);
      gl.uniform1f(surf.Brow,arch*awake);
+     gl.uniform4f(surf.Torch,-149+9*swayX,-51+11*swayY,164+5*sin(1.6*t),dark?pulse:0);
      activeTex(1,eye);gl.uniform1i(surf.Eye,1);
      gl.uniform1i(surf.Portrait,layer===0?1:0);
      const multisample=!layer&&msaa?.ready;
@@ -628,7 +767,7 @@ async function start(){
    }
    const level=exposure.valueAsNumber*.01,ratio=zoom/(layers.size>1&&!zone?1:slides[layer][zone][4]);
    const labelReveal=fade*clamp(level/.8);
-   const view={key,selection,layers,layer,zone,tags:slides[layer][zone][1],rot,px,shift,pivot,look,
+   const view={key,selection,layers,layer,zone,dark,pulse,tags:slides[layer][zone][1],rot,px,shift,pivot,look,
      time:t,ppm:px*dpr/(dist*1000),signals:effects.signals,
      flow:(!layer||layers.has(3)||(layer===1&&zone===3))&&effects.flow,reveal:labelReveal,
      context:(zone?.103:.206)*(1-smooth(1.04,2.44,ratio))};
@@ -641,6 +780,7 @@ async function start(){
      gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(final.pr);
      activeTex(0,portrait.color);gl.uniform1i(final.Head,0);
      activeTex(1,other.color);gl.uniform1i(final.Other,1);
+     gl.uniform1i(final.Dark,dark?1:0);
      gl.uniform1f(final.Reveal,reveal);gl.uniform2f(final.Pixel,1/cv.width,1/cv.height);
      gl.drawArrays(gl.TRIANGLES,0,3);
    }
@@ -654,8 +794,11 @@ async function start(){
  }
  function request(){if(prepared&&!frame)frame=requestAnimationFrame(render)}
  function sizeTargets(){
-   const budget=!prepared?64000:compact?410000:msaa?1850000:2400000;
-   const k=Math.min(Math.max(window.devicePixelRatio||1,1.37),2.4,Math.sqrt(budget/(width*height)));
+   // Give detailed textures more screen samples where memory and the GPU
+   // allow it, keeping the existing limits for slower or smaller devices.
+   const hd=!slowOverlay&&!(navigator.deviceMemory<=4)&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=8192;
+   const budget=!prepared?64000:compact?410000:hd?2600000:msaa?1850000:2400000;
+   const k=Math.min(Math.max(window.devicePixelRatio||1,1.37),hd?3:2.4,Math.sqrt(budget/(width*height)));
    if(k!==dpr||cv.width!==Math.round(width*k)||cv.height!==Math.round(height*k)){
      cacheKey='';dpr=k;cv.width=Math.round(width*k);cv.height=Math.round(height*k);
      for(const target of [portrait,other,selected])target.make(cv.width,cv.height);

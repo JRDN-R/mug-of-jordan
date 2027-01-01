@@ -242,6 +242,7 @@
       bindField(surface);activeTex(5,lightMap);gl.uniform1i(surface.LightMap,5);
       gl.uniformMatrix3fv(surface.LightRot,false,lightRot);gl.uniform4fv(surface.Tile,scene.tile);
       gl.uniform1f(surface.Time,view.time);gl.uniform1i(surface.Flow,view.flow?1:0);
+      gl.uniform1i(surface.Dark,view.dark?1:0);
       for(const m of visible){
         gl.uniform1i(surface.NearSide,scene.weight&&m.nearSide?1:0);
         issue(m,surface);
@@ -266,6 +267,7 @@
       gl.uniform1f(finish.PPM,view.ppm);gl.uniform1f(finish.Dist,dist);gl.uniform2f(finish.Pixel,1/cv.width,1/cv.height);
       gl.uniform1f(finish.Reveal,view.reveal);gl.uniform1f(finish.Context,view.context);gl.uniform1f(finish.Weight,weight);
       gl.uniform1i(finish.Shaded,shaded?1:0);
+      gl.uniform1f(finish.Torch,view.dark?view.pulse:0);
       if(weight){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.disable(gl.BLEND);
@@ -278,9 +280,16 @@
           const {weight,viewport,tile}=s;
           return {...isolated(view),weight,viewport,tile};
         });
-        renderAnatomy(view,scenes);
+        // With no moving tissue we can vary the light on the resolved
+        // image without rerendering every mesh in the stack.
+        const animated=view.flow||scenes.some(s=>s.eyes||(view.signals&&s.signals.length));
+        const key=view.key+'|'+view.flow+'|'+view.signals;
+        if(animated||lastScene!==key){
+          renderAnatomy(view,scenes);
+          lastScene=key;
+        }
         present(view,other.color,0,true);
-        return view.flow||scenes.some(s=>s.eyes||(view.signals&&s.signals.length));
+        return view.dark||animated;
       }
       const scene=isolated(view), key=view.key+'|'+view.flow;
       if(lastScene!==key||scene.eyes||view.flow){
@@ -289,7 +298,7 @@
       const flash=view.signals&&scene.signals.length>0;
       if(flash){resolve(selected,other);activity(scene,view);}
       present(view,flash?other.color:selected.color);
-      return scene.eyes||flash||view.flow;
+      return view.dark||scene.eyes||flash||view.flow;
     }
     function renderAnatomy(view,scenes=composite){
       lastScene='';shadows(scenes,view);clear(other);
