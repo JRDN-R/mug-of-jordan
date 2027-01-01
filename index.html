@@ -44,21 +44,22 @@ body[data-mode="0"] #tag,body[data-mode="0"] #zoneWrap,body:not([data-mode="0"])
 #poseWrap,#zoneWrap{position:relative}
 #poses,#zones{position:absolute;top:calc(100% + 11px);left:-6px;width:164px;flex-direction:column;align-items:stretch;border-radius:22px;background:#fcfdfa;box-shadow:0 6px 32px #132e2a24;max-height:calc(100dvh - var(--t) - var(--b) - 64px);overflow:auto;z-index:4}
 #poses button,#zones button{min-height:42px;justify-content:flex-start;padding-left:16px;font-size:14px}
+#zones .group{font-size:12px;font-weight:650;color:var(--dim);padding:10px 16px 4px;border-top:1px solid var(--hair)}
 #pose,#structure{gap:6px}
 #structure svg{width:15px;height:15px;stroke-width:2}
 header{z-index:5}
 #loading{z-index:6}
-#activity{position:absolute;bottom:var(--b);left:var(--l);max-width:calc(100vw - var(--l) - var(--r) - 62px);font-size:12px}
+#activity{position:absolute;bottom:var(--b);left:var(--l);max-width:calc(100vw - var(--l) - var(--r) - 62px);font-size:12px;flex-wrap:wrap;justify-content:center}
 #loading[role=alert]:before{display:none}
 #activity button{font-size:12px;min-height:34px;padding:0 12px}
 #activity svg{width:18px;height:18px}
 #flowKey{display:flex;align-items:center;gap:14px;padding:0 12px 0 9px;color:var(--ink)}
 #flowKey[hidden]{display:none}
 #flowKey span{display:flex;gap:5px;align-items:center;white-space:nowrap}
-#flowKey span:before,body[data-mode="3"] #zones button:not(:first-child):before{content:"";width:9px;height:9px;border-radius:50%;background:#bf3522;box-shadow:inset 0 0 1px #3013046b,0 0 0 1px #fff8}
-#flowKey span:last-child:before,body[data-mode="3"] #zones button:last-child:before{background:#661927}
+#flowKey span:before,#zones button[data-flow]:before{content:"";width:9px;height:9px;border-radius:50%;background:#bf3522;box-shadow:inset 0 0 1px #3013046b,0 0 0 1px #fff8}
+#flowKey span:last-child:before,#zones button[data-flow="vein"]:before{background:#661927}
 @media(max-width:500px){#flowKey{gap:9px;padding:0 7px;font-size:11px}#activity button{min-height:32px;padding:0 10px}}
-@media(max-width:335px){#activity svg{display:none}}
+@media(max-width:420px){#activity svg{display:none}#activity{border-radius:20px}#flowKey{padding:4px 7px}}
 @media(prefers-reduced-motion:reduce){#loading:before{animation:none}}
 @media(max-width:830px),(max-height:645px){
  :root{--pad:12px}
@@ -135,8 +136,9 @@ header{z-index:5}
 <label id="mix" hidden>Reveal<input type="range" aria-label="Reveal internal anatomy" id="exposure" min="0" max="100" value="50"></label>
 <dialog id="infoBox">
 <h2>Exploring the portrait</h2>
-<p>Zoom out in <b>Portrait</b> to see the face. Zoom in to gradually reveal all six systems in color. Select a layer on the right to highlight one system. Open <b>All</b> at the top to focus on a structure. Turn on <b>Labels</b> and select a landmark to zoom in.</p>
-<p>Drag to rotate. Pinch or scroll to zoom. Pan with two fingers or Shift and drag. Select the active layer again to reset its view.</p>
+<p>Tap any combination of layers on the right. Tap a layer again to hide it. Your view stays in place, even when you turn off the last layer.</p>
+<p>Tap <b>Portrait</b> to clear all layers and return to the starting view. Zoom in from there to gradually reveal all six systems.</p>
+<p>Drag to rotate. Pinch or scroll to zoom. Pan with two fingers or Shift and drag. Open <b>All</b> to focus on a structure, or turn on <b>Labels</b> and select a landmark to zoom in.</p>
 <p>Choose <b>Auto</b> for natural movement or select a gesture to hold it. Pause freezes the pose, eye movement, neural signals and blood flow.</p>
 <p>In <b>Neuro</b>, turn off <b>Signals</b> to inspect the folds without flashes. In <b>Vessels</b>, open <b>All</b> to isolate arteries or veins. Brighter red arterial pulses travel toward the head; darker red venous pulses return toward the heart. The <b>Signals</b> and <b>Flow</b> settings also apply when you zoom into <b>Portrait</b>.</p>
 <p>In <b>Muscles</b>, the thin sheet over one side of the neck (the platysma) is cut away to show deeper structures. Select <b>Tongue</b> for a closer view of its attachments.</p>
@@ -145,7 +147,8 @@ header{z-index:5}
 <button id="done">Done</button>
 </dialog>
 <div id="activity" hidden class="plate">
-  <button id="effect" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>Signals</span></button>
+  <button id="signals" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Signals</button>
+  <button id="flow" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg>Flow</button>
   <div id="flowKey" hidden><span title="To the head" aria-label="Arteries to the head">↑ Arteries</span><span title="To the heart" aria-label="Veins to the heart">↓ Veins</span></div>
 </div>
 <div id="loading" role="status">Preparing the portrait…</div>
@@ -156,8 +159,8 @@ header{z-index:5}
 <script src="anatomy/vessels.js"></script>
 <script src="anatomy/orbits.js?v=jdog1"></script>
 <script src="anatomy/materials.js?v=jdog1"></script>
-<script src="anatomy/lighting.js?v=jdog1"></script>
-<script src="anatomy/study.js?v=jdog1"></script>
+<script src="anatomy/lighting.js?v=layers1"></script>
+<script src="anatomy/study.js?v=layers1"></script>
 <script src="anatomy/scan.js"></script>
 <script>
 'use strict';
@@ -481,11 +484,15 @@ async function start(){
  // The hidden control remains editable and independent for every system.
  const levels=[Number(exposure.defaultValue),80,80,86,80,80,80];
  const reduced=matchMedia('(prefers-reduced-motion:reduce)');
- let motion=!reduced.matches,labels=false,layer=0,zone=0;
+ // The set controls visibility. A single structure can have focus within it.
+ const layers=new Set();
+ let motion=!reduced.matches,labels=false,layer=0,zone=0,selection='';
+ const sway=[0,0,0,0];
+ let portraitMode=true,holdSway=false;
  let width,height,cx,cy,fitW,fitH,dpr;
  let a=-5*rad,b=-1.4*rad,zoom=1,panX=0,panY=0,pivot=[2,-15,0],transition=null;
- let selectedPin='',pinPoint=null,pinsKey='',cacheKey='',fade=0,clock=0,last=0,frame=0,fence=null;
- let layerAt=0,fadeFrom=0;
+ let selectedPin='',pinPoint=null,pinsKey='',cacheKey='',clock=0,last=0,frame=0,fence=null;
+ let layerAt=0;
  let pose=0,gesture=[0,0,0,0],sourcePose=gesture.slice(),poseAt=0,poseDuration=0;
  const slides=[
  [['Portrait','',-5,-1.4,1,2,-15,0]],
@@ -505,7 +512,7 @@ async function start(){
  function clear(t){
     gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
  }
- const activity=$('#activity'), effect=$('#effect');
+ const activity=$('#activity');
  const effects={signals:true,flow:true};
  const study=detail.open({gl,cv,dist,fit,link,quad,camera,activeTex,createTexture,clear,msaa,portrait,selected,other,input,eye});
  const titles=$$('[data-layer]').map(button=>button.textContent.trim());
@@ -524,23 +531,19 @@ async function start(){
  await study.warmup();
  slowOverlay=performance.now()-warmStart>4500;
  prepared=true;
- function effectForView(){
-   if(layer===1&&zone<2)return 'signals';
-   if(layer===3||(layer===1&&zone===3))return 'flow';
-   return '';
- }
  function syncEffects(){
-   const mode=effectForView();
-   activity.hidden=!mode;
-   if(activity.hidden)return;
-   const blood=mode==='flow';
-   $('#effect span').textContent=blood?'Flow':'Signals';
-   effect.setAttribute('aria-pressed',String(effects[mode]));
-   effect.title=(effects[mode]?'Hide ':'Show ')+(blood?'blood flow':'neural signals');
-   $('#flowKey').hidden=!blood;
+   const signals=layers.has(1)&&(layer!==1||zone<2);
+   const flow=layers.has(3)||(layer===1&&zone===3);
+   activity.hidden=!signals&&!flow;
+   $('#signals').hidden=!signals;
+   $('#flow').hidden=$('#flowKey').hidden=!flow;
+   for(const mode of Object.keys(effects)){
+     const button=$('#'+mode);
+     button.setAttribute('aria-pressed',String(effects[mode]));
+     button.title=(effects[mode]?'Hide ':'Show ')+(mode==='flow'?'blood flow':'neural signals');
+   }
  }
- effect.onclick=()=>{
-   const mode=effectForView();if(!mode)return;
+ for(const mode of Object.keys(effects))$('#'+mode).onclick=()=>{
    effects[mode]=!effects[mode];syncEffects();request()
  };
  function render(now){
@@ -560,13 +563,14 @@ async function start(){
    }
    // A return from a magnified study passes through close zoom levels.
    // Only a deliberate Portrait zoom should draw all six systems.
-   const reveal=layer||transition?0:exposure.valueAsNumber*.01*smooth(1.16,2.60,zoom);
-   if(compact!==(slowOverlay&&reveal>0)){
-     compact=slowOverlay&&reveal>0;
+   const reveal=portraitMode&&!transition?exposure.valueAsNumber*.01*smooth(1.16,2.60,zoom):0;
+   const useCompact=slowOverlay&&(reveal>0||layers.size>1);
+   if(compact!==useCompact){
+     compact=useCompact;
      sizeTargets();
    }
-   let f=reduced.matches?1:smooth(0,465,now-layerAt);
-   fade=layer?mix(fadeFrom,1,f):0;
+   const f=!layer||reduced.matches?1:smooth(0,465,now-layerAt);
+   const fade=layer?f:0;
    let t=clock;
    const wave=(p,lo,peak,end,hold=.031)=>smooth(lo,peak,p)*(1-smooth(peak+hold,end,p));
    const tt=t%32.71;
@@ -589,16 +593,22 @@ async function start(){
    const [smile,incline,arch,glance]=gesture;
    const idle=awake*clamp(1.30-.3*zoom,.12,1.);
    const auto=pose===0?1.:.31;
-   const yaw=a+idle*(auto*(.018*Math.sin(.81*t)+.007*Math.sin(1.72*t)+.04*wave(lt,1.6,2.55,4.33,.35)-.041*wave(lt,4.6,5.66,7.05,.47)-.062*wave(lt,12.64,13.96,16.3,.32)+.028*wave(lt,17.74,18.45,19.94,.32))+.079*glance);
-   const pitch=b+idle*auto*(.012*Math.sin(1.27*t)+.009*Math.sin(.72*t)+.02*wave(lt,4.71,5.44,7.12,.35)-.02*wave(lt,8.24,8.92,10.9,.54)+.06*nod);
-   const roll=idle*(.013*Math.sin(t*.93)*auto+incline);
+   // Freeze the exact on-screen pose on entry, including the small natural
+   // movements of the portrait. A layer fade must never reframe the head.
+   if(!holdSway){
+     sway[0]=idle*(auto*(.018*Math.sin(.81*t)+.007*Math.sin(1.72*t)+.04*wave(lt,1.6,2.55,4.33,.35)-.041*wave(lt,4.6,5.66,7.05,.47)-.062*wave(lt,12.64,13.96,16.3,.32)+.028*wave(lt,17.74,18.45,19.94,.32))+.079*glance);
+     sway[1]=idle*auto*(.012*Math.sin(1.27*t)+.009*Math.sin(.72*t)+.02*wave(lt,4.71,5.44,7.12,.35)-.02*wave(lt,8.24,8.92,10.9,.54)+.06*nod);
+     sway[2]=idle*(.013*Math.sin(t*.93)*auto+incline);
+     sway[3]=idle*.00062*Math.sin(t*1.45);
+   }
+   const yaw=a+sway[0],pitch=b+sway[1],roll=sway[2];
    const ca=Math.cos(yaw),sa=Math.sin(yaw),cb=Math.cos(pitch),sb=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
    const rot=[ca*cr-sa*sb*sr,ca*sr+sa*sb*cr,-sa*cb,-cb*sr,cb*cr,sb,sa*cr+ca*sb*sr,sa*sr-ca*sb*cr,ca*cb];
    const px=dist*zoom*Math.min(fitW/(.175+.037*sa*sa),fitH/.276);
-   const shift=[2*(cx+panX)/width-1,1-2*(cy+panY+idle*.00062*px/dist*Math.sin(t*1.45))/height];
+   const shift=[2*(cx+panX)/width-1,1-2*(cy+panY+sway[3]*px/dist)/height];
    // Both views share the camera, gaze, clock, and detailed geometry.
    const look=[lookX*(1.-glance*.81)+glance,lookY];
-   const key=layer?[layer,zone,px,shift,rot,pivot,cv.width,cv.height].join('|'):'';
+   const key=layer?[selection,px,shift,rot,pivot,cv.width,cv.height].join('|'):'';
    if(!layer||key!==cacheKey){
      cacheKey=key;
      gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
@@ -616,12 +626,11 @@ async function start(){
      }
      if(multisample)msaa.finish(cv.width,cv.height);
    }
-   const level=exposure.valueAsNumber*.01,ratio=zoom/slides[layer][zone][4];
-   const labelReveal=fade*clamp(level/.8)*smooth(.32,.95,zoom);
-   const mode=effectForView();
-   const view={key,layer,zone,tags:slides[layer][zone][1],rot,px,shift,pivot,look,
-     time:t,ppm:px*dpr/(dist*1000),signals:(!layer||mode==='signals')&&effects.signals,
-     flow:(!layer||mode==='flow')&&effects.flow,reveal:labelReveal,
+   const level=exposure.valueAsNumber*.01,ratio=zoom/(layers.size>1&&!zone?1:slides[layer][zone][4]);
+   const labelReveal=fade*clamp(level/.8);
+   const view={key,selection,layers,layer,zone,tags:slides[layer][zone][1],rot,px,shift,pivot,look,
+     time:t,ppm:px*dpr/(dist*1000),signals:effects.signals,
+     flow:(!layer||layers.has(3)||(layer===1&&zone===3))&&effects.flow,reveal:labelReveal,
      context:(zone?.103:.206)*(1-smooth(1.04,2.44,ratio))};
    let animated=true;
    if(layer){
@@ -688,26 +697,65 @@ async function start(){
    transition={t:performance.now(),a,b,da:Math.atan2(Math.sin(d),Math.cos(d)),db:elev*rad-b,q:zoom,zoom:mag,piv:pivot.slice(),focus:layer?fit(x,y,z):[x,y,z],px:panX,py:panY};
    request()
  }
- function show(n,j=0){
-   if(layer!==n||zone!==j){fadeFrom=n&&layer ? .54:fade;layerAt=performance.now()}
-   closeMenu();selectedPin='';pinsKey='';layer=n;zone=j;document.body.dataset.mode=n;
-   exposure.value=levels[n];
+ function syncLayers(){
+   const ids=[...layers].sort();
+   selection=ids.length?ids.join(',')+'|'+layer+':'+zone:'';
+   closeMenu();pinsKey='';document.body.dataset.mode=layer;
+   exposure.value=levels[layer];
    syncEffects();
-   $('#pins').hidden=!labels||!n;
-   if(n){
-     const title=slides[n][j][0];
-     $('#structure span').textContent=title;
-     $('#structure').setAttribute('aria-label','Choose structure, currently '+title);
-   }
-   $$('[data-layer]').forEach((b,k)=>b.setAttribute('aria-pressed',String(k===n)));
-   $('#zones').innerHTML='';
-   if(n)slides[n].forEach((s,k)=>{
-     const but=document.createElement('button');but.textContent=s[0];
-     but.setAttribute('aria-pressed',String(k===j));but.onclick=()=>show(n,k);$('#zones').appendChild(but)
+   $('#pins').hidden=true;
+   $$('[data-layer]').forEach((button,id)=>{
+     button.setAttribute('aria-pressed',String(id?layers.has(id):!layers.size));
    });
-   resize();
-   const view=slides[n][j].slice(2);
-   if(n)view[2]=viewZoom(n,j);
+   const menu=$('#zones');
+   menu.replaceChildren();
+   if(!layer)return;
+   const title=slides[layer][zone][0];
+   $('#structure span').textContent=title;
+   $('#structure').setAttribute('aria-label','Choose structure, currently '+title);
+   function addChoice(id,j){
+     const button=document.createElement('button');
+     button.textContent=slides[id][j][0];
+     if(id===3&&j)button.dataset.flow=j===1?'artery':'vein';
+     button.setAttribute('aria-pressed',String(layer===id&&zone===j));
+     button.onclick=()=>focusStructure(id,j);
+     menu.appendChild(button);
+   }
+   addChoice(layer,0);
+   for(const id of ids){
+     if(ids.length>1){
+       const heading=document.createElement('div');
+       heading.className='group';heading.textContent=titles[id];menu.appendChild(heading);
+     }
+     for(let j=1;j<slides[id].length;++j){
+       // Supply is already visible and filterable when Vessels is enabled.
+       if(id===1&&j===3&&layers.has(3))continue;
+       addChoice(id,j);
+     }
+   }
+ }
+ function toggleLayer(id){
+   transition=null;
+   // Clearing the last toggle leaves a plain face at the current zoom.
+   // Only an explicit Portrait reset re-enables the six-system zoom reveal.
+   portraitMode=id===0;
+   holdSway=!portraitMode;
+   if(id&&!layers.size)layerAt=performance.now();
+   if(!id)layers.clear();
+   else if(!layers.delete(id))layers.add(id);
+   if(!layers.has(layer)||(layer===1&&zone===3&&layers.has(3))){
+     layer=layers.values().next().value||0;
+     zone=0;selectedPin='';
+   }
+   syncLayers();
+   if(!id)go(...slides[0][0].slice(2));
+   else request();
+ }
+ function focusStructure(id,j){
+   layer=id;zone=j;selectedPin='';
+   syncLayers();
+   const view=slides[id][j].slice(2);
+   view[2]=viewZoom(id,j);
    go(...view)
  }
  function setMotion(value){
@@ -733,6 +781,7 @@ async function start(){
  choices.forEach((b,i)=>{
    b.setAttribute('aria-pressed',String(i===pose));
    b.onclick=()=>{
+     holdSway=false;
      sourcePose=gesture.slice();pose=i;poseDuration=motion?655:0;poseAt=performance.now();
      choices.forEach((c,k)=>c.setAttribute('aria-pressed',String(i===k)));
      $('#pose span').textContent=['Auto','Rest','Glance','Tilt','Smile'][i];closeMenu();request()
@@ -743,13 +792,17 @@ async function start(){
  $('#tag').onclick=()=>{labels=!labels;pinsKey='';$('#tag').setAttribute('aria-pressed',String(labels));$('#pins').hidden=!labels;document.body.classList.toggle('labeled',labels);request()};
  $('#info').onclick=()=>$('#infoBox').showModal();$('#done').onclick=()=>$('#infoBox').close();
  exposure.oninput=()=>{levels[layer]=exposure.valueAsNumber;request()};
- $$('[data-layer]').forEach((el,k)=>el.onclick=()=>show(k));
+ $$('[data-layer]').forEach((el,k)=>{
+   el.setAttribute('aria-pressed',String(k===0));
+   el.title=k?'Toggle '+titles[k]:'Clear layers and reset view';
+   el.onclick=()=>toggleLayer(k);
+ });
  function pan(x,y){panX=clamp(panX+x,-fitW*zoom*.78,fitW*zoom*.78);panY=clamp(panY+y,-fitH*zoom*.84,fitH*zoom*.84);request()}
  function orbit(dx,dy){
     transition=null;a+=dx;b=clamp(b+dy,-Math.PI/2,Math.PI/2);request()
  }
  function dolly(scale,x=cx,y=cy){
-    transition=null;const old=zoom;zoom=clamp(zoom*scale,.43,layer?14:7.5);
+    transition=null;const old=zoom;zoom=clamp(zoom*scale,.43,portraitMode?7.5:14);
     pan((x-cx-panX)*(1-zoom/old),(y-cy-panY)*(1-zoom/old))
  }
 
@@ -774,19 +827,19 @@ async function start(){
    if($('#infoBox').open||e.target.tagName==='INPUT'||e.metaKey||e.ctrlKey||e.altKey)return;
    const moves={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
    if(moves)e.shiftKey?pan(moves[0]*25,moves[1]*25):orbit(...moves.map(i=>i*rad*10));
-   else if(/^[0-6]$/.test(e.key))show(+e.key);
-   else if(e.key==='Home')show(layer);
+   else if(/^[0-6]$/.test(e.key)&&!e.repeat)toggleLayer(+e.key);
+   else if(e.key==='Home')layer?focusStructure(layer,0):toggleLayer(0);
    else if(['+','='].includes(e.key))dolly(1.2);
    else if(e.key==='-')dolly(1/1.2);
    else return;
    e.preventDefault()
  };
  function focusLandmark(data){
-   const {name,x,y,z,tag}=data;
-   let i=slides[layer].findIndex(s=>s[1].split(' ').includes(tag));
+   const {name,x,y,z,tag,id}=data;
+   let i=slides[id].findIndex(s=>s[1].split(' ').includes(tag));
    const next=selectedPin===name;
-   if(i<0)i=zone;
-   show(layer,i);
+   if(i<0)i=0;
+   focusStructure(id,i);
    if(next)return;
    selectedPin=name;pinPoint=[x,y,z];
    const side=Math.sign(x||-Math.sin(a))||1;
@@ -861,13 +914,22 @@ async function start(){
    const left=pads,right=rail.left-pads,small=width<600,compact=small||height<=560;
    let lines='',html='',dirs=[[],[]],max=compact?4:6;
    let hits=[],items=[];
-   for(const [name,x,y,z,tag] of lists[layer]){
-     if(zone&&!slides[layer][zone][1].split(' ').includes(tag))continue;
+   // Share the limited label slots across the visible systems.
+   const groups=[...layers].map(id=>lists[id].filter(([name,x,y,z,tag])=>{
+     if(zone&&id===layer)return slides[id][zone][1].split(' ').includes(tag);
+     return id!==1||!['artery','vein'].includes(tag);
+   }).map(item=>[id,...item]));
+   const candidates=[];
+   for(let i=0;groups.some(group=>i<group.length);i++){
+     for(const group of groups)if(group[i])candidates.push(group[i]);
+   }
+   if(selectedPin)candidates.sort((a,b)=>(b[1]===selectedPin)-(a[1]===selectedPin));
+   for(const [id,name,x,y,z,tag] of candidates){
      const t=fit(x,y,z).map((v,i)=>v-pivot[i]),rotated=j=>rot[j]*t[0]+rot[j+3]*t[1]+rot[j+6]*t[2];
      let ds=px/(dist*1000-rotated(2)),X=(1+shift[0])*width*.5+rotated(0)*ds,Y=(1-shift[1])*height*.5-rotated(1)*ds;
      if(X<left-4||Y<top||X>right+4||Y>bottom||hits.some(t=>Math.hypot(X-t[0],Y-t[1])<(compact?13:18)))continue;
      const d=+(X>cx);let side=dirs[d].length>=max/2?1-d:d;
-     dirs[side].push({X,Y,name,id:items.push({name,x,y,z,tag})-1});hits.push([X,Y]);if(hits.length>=max)break
+     dirs[side].push({X,Y,name,id:items.push({id,name,x,y,z,tag})-1});hits.push([X,Y]);if(hits.length>=max)break
    }
    dirs.forEach((arr,d)=>{
       arr.sort((a,b)=>a.Y-b.Y);

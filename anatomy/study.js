@@ -134,8 +134,8 @@
       input.length=0;
       // Do not borrow globes or vessels here: each has its own pass. The
       // weights act on premultiplied coverage, not on individual triangles.
-      composite=[[5,1],[1,.89],[6,.73],[2,.84],[3,.71],[4,.96]].map(([id,weight],i)=>
-        makeScene(models.get(id),weight,i));
+      composite=[[5,1],[1,.89],[6,.73],[2,.84],[3,.71],[4,.96]].map(([layer,weight],i)=>
+        ({layer,...makeScene(models.get(layer),weight,i)}));
       // Prepare and validate every menu selection before unlocking the UI.
       for(let layer=1;layer<slides.length;++layer){
         slides[layer].forEach((slide,zone)=>isolated({layer,zone,tags:slide[1]}));
@@ -158,16 +158,10 @@
       const key=layer+':'+zone;
       if(!studies.has(key)){
         const filters=tags.split(' ');
-        const group=models.get(layer).filter(m=>!zone||filters.includes(m.tag));
-        if(layer===1 && zone!==2){
-          for(const m of models.get(3)){
-            const pia=m.material==='piaA'||m.material==='piaV';
-            if(zone===1 ? pia : (m.tag==='artery'||m.tag==='vein'))group.push(m);
-          }
-        }
-        if(layer===6&&zone<=1){
-          group.push(...models.get(4).filter(m=>m.material==='globe'||m.material==='scleral'));
-        }
+        // Keep layers independent. Only the explicit Neuro > Supply study
+        // borrows vessels, so switching Vessels or Vision off removes them.
+        const source=layer===1&&zone===3?3:layer;
+        const group=models.get(source).filter(m=>!zone||filters.includes(m.tag));
         studies.set(key,makeScene(group));
       }
       return studies.get(key);
@@ -190,7 +184,7 @@
     // the light-space transforms through zoom, pan and small idle movements.
     let lightKey='',lightRot,lightLook,lastScene='';
     function shadows(scenes,view){
-      const key=view.layer+':'+view.zone;
+      const key=view.selection||'portrait';
       const tolerance=view.layer ? .00001 : .047;
       const changed=key!==lightKey||view.rot.some((x,i)=>Math.abs(x-lightRot[i])>tolerance);
       const gazeChanged=changed||view.look.some((x,i)=>Math.abs(x-lightLook[i])>.19);
@@ -263,39 +257,51 @@
       for(const m of scene.signals)issue(m,pulse);
       gl.colorMask(true,true,true,true);gl.disable(gl.BLEND);gl.depthMask(true);
     }
-    function present(scene,view,color){
-      gl.bindFramebuffer(gl.FRAMEBUFFER,scene.weight?other.fb:null);
+    function present(view,color,weight=0,shaded=false){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,weight?other.fb:null);
       gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(finish.pr);
       activeTex(0,portrait.color);gl.uniform1i(finish.Head,0);
       activeTex(1,color);gl.uniform1i(finish.Selected,1);
       activeTex(2,selected.depth);gl.uniform1i(finish.Depth,2);
       gl.uniform1f(finish.PPM,view.ppm);gl.uniform1f(finish.Dist,dist);gl.uniform2f(finish.Pixel,1/cv.width,1/cv.height);
-      gl.uniform1f(finish.Reveal,view.reveal);gl.uniform1f(finish.Context,view.context);gl.uniform1f(finish.Weight,scene.weight);
-      if(scene.weight){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}
+      gl.uniform1f(finish.Reveal,view.reveal);gl.uniform1f(finish.Context,view.context);gl.uniform1f(finish.Weight,weight);
+      gl.uniform1i(finish.Shaded,shaded?1:0);
+      if(weight){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.disable(gl.BLEND);
     }
     function draw(view){
+      if(view.layers.size>1){
+        const scenes=composite.filter(s=>view.layers.has(s.layer)).map(s=>{
+          if(!view.zone||s.layer!==view.layer)return s;
+          // Preserve the system's shadow tile when focusing a subset of it.
+          const {weight,viewport,tile}=s;
+          return {...isolated(view),weight,viewport,tile};
+        });
+        renderAnatomy(view,scenes);
+        present(view,other.color,0,true);
+        return view.flow||scenes.some(s=>s.eyes||(view.signals&&s.signals.length));
+      }
       const scene=isolated(view), key=view.key+'|'+view.flow;
       if(lastScene!==key||scene.eyes||view.flow){
         shadows([scene],view);paint(scene,view);lastScene=key;
       }
       const flash=view.signals&&scene.signals.length>0;
       if(flash){resolve(selected,other);activity(scene,view);}
-      present(scene,view,flash?other.color:selected.color);
+      present(view,flash?other.color:selected.color);
       return scene.eyes||flash||view.flow;
     }
-    function renderAnatomy(view){
-      lastScene='';shadows(composite,view);clear(other);
+    function renderAnatomy(view,scenes=composite){
+      lastScene='';shadows(scenes,view);clear(other);
       // Independent depth for each system, then one blend per visible surface.
       // Never apply opacity per triangle, or the densest tissue wins.
-      for(const scene of composite){
+      for(const scene of scenes){
         const bounds=paint(scene,view);
         if(!bounds)continue;
         const [x,y,right,top]=bounds;
         gl.enable(gl.SCISSOR_TEST);gl.scissor(x,y,right-x,top-y);
         if(view.signals&&scene.signals.length)activity(scene,view);
-        present(scene,view,selected.color);
+        present(view,selected.color,scene.weight);
         gl.disable(gl.SCISSOR_TEST);
       }
     }

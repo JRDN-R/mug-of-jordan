@@ -236,6 +236,7 @@ uniform sampler2D uHead,uSelected;
 uniform highp sampler2D uDepth;
 uniform vec2 uPixel;
 uniform float uReveal,uContext,uPPM,uDist,uWeight;
+uniform bool uShaded;
 out vec4 frag;
 float depthMM(vec2 pos){return uDist*1000./(1.5-texture(uDepth,pos).r);}
 float slope(float a,float b){return abs(a)<abs(b)?a:b;}
@@ -260,12 +261,13 @@ float contact(float z){
 }
 void main(){
   vec4 surface=texture(uSelected,uv);
-  if(surface.a>.28){
+  // A combined image already has contact shading from each layer's own depth.
+  if(!uShaded && surface.a>.28){
     float z=depthMM(uv);
     float occlusion=z<940.?contact(z):0.;
     surface.rgb*=1.-vec3(.803,.976,1.021)*occlusion;
   }
-  // In Portrait, stack a single resolved, premultiplied surface per system.
+  // Stack a single resolved, premultiplied surface per system.
   if(uWeight>0.){frag=surface*uWeight;return;}
   float falloff=smoothstep(.09,.81,length((uv-.5)*vec2(1.,1.07)));
   vec3 bg=mix(vec3(1.,.996,.973),vec3(.892,.915,.911),falloff);
