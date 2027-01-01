@@ -105,6 +105,44 @@ float cranialJoints(vec3 p,vec4 mottled,vec4 fine){
   return s;
 }
 
+// A discontinuous layer of serum and residual blood, in model space. The
+// long axis of the drainage marks is Y, independent of the camera. The
+// underlying surface stays opaque; absorption only changes reflected light.
+void specimenFilm(inout Tissue m,vec3 p,vec3 n,vec4 wash,vec4 mottled,vec4 fine,float cleft){
+  if(uKind==GLOBE || uKind==SCLERAL || uKind==ENAMEL){
+    m.wet=max(m.wet,.77);
+    m.roughness*=.82;
+    return;
+  }
+  bool bone=uKind==BONE || uKind==VAULT;
+  bool muscle=uKind==FIBRES || uKind==RECTUS;
+  bool neural=uKind==CORTEX || uKind==FOLIA || uKind==MEDULLA;
+  bool vessel=uKind==ARTERY || uKind==VEIN || uKind==PIAA || uKind==PIAV || uKind==CAPILLARY;
+  bool pale=uKind==NERVE || uKind==OPTIC || uKind==CARTILAGE || uKind==DISC || uKind==LABYRINTH;
+  vec4 track=field(p*vec3(.67,.074,.67)+.23*wash.brg+.046*mottled.rgb);
+  float vertical=1.-sq(dot(n,uRot[1]));
+  float runoff=smoothstep(.22,.63,track.r+.16*fine.g)*vertical;
+  float recess=sat(m.cavity+cleft);
+  float stain=.54*wash.g+.32*mottled.a+.12*fine.r+.34*runoff;
+  // A thin, diffuse blush around a dark, more sharply bounded pool. Prefer
+  // the sulci, bone sutures, mucosal pits and gaps between muscle bundles.
+  float bed=stain+.66*recess+(muscle?.13:bone?-.17:pale?-.11:0.);
+  float blush=smoothstep(.04,.56,bed);
+  float pool=smoothstep(.43,.68,bed+.094*track.a);
+  float drops=smoothstep(.48,.77,fine.b+.26*mottled.r)*blush;
+  float depth=(.13*blush+.83*pool+.21*drops)*(vessel?.26:neural?.66:pale?.49:1.);
+  // Wavelength-dependent attenuation in linear RGB. Thick deposits tend
+  // toward deep claret rather than a flat red decal or a black cavity.
+  vec3 fluid=mix(vec3(.173,.008,.005),vec3(.049,.0016,.003),sat(pool+.12*wash.b));
+  m.pigment=mix(fluid,m.pigment,exp(-depth*vec3(1.84,7.8,6.1)));
+  float moisture=sat((bone?.15:muscle?.52:pale?.46:.67)+.28*wash.a+.17*track.b+.45*blush+.36*pool);
+  // Liquid levels the microrelief but has its own curved menisci and beads.
+  m.height=m.height*(1.-.75*pool)+.049*pool+.021*blush+.051*drops;
+  m.wet=mix(m.wet,1.,moisture);
+  m.roughness=mix(m.roughness,.176+.034*track.b,moisture);
+  m.cavity*=1.-.24*pool;
+}
+
 Tissue tissue(vec3 p,vec3 n,vec3 v){
   vec3 q=TURN*p;
   vec4 wash=field(q*.127);
@@ -112,7 +150,7 @@ Tissue tissue(vec3 p,vec3 n,vec3 v){
   vec4 fine=field(q*1.39+.35*mottled.yzw);
   vec4 grain=field(p*4.92);
   float grit=.49*fine.r+.51*grain.g;
-  float hollow=sat(vM.x);
+  float hollow=sat(vM.x),cleft=0.;
   float nv=sat(dot(n,v));
   Tissue m=Tissue(vec3(.91,.777,.642),.021*grit,.52,.39,.38,hollow*.41);
   if(uKind==CORTEX){
@@ -180,6 +218,12 @@ Tissue tissue(vec3 p,vec3 n,vec3 v){
     m.height=.056*mottled.a+.052*fine.g+.019*grain.b-.071*pores;
     m.cavity=sat(.76*hollow+.41*joint+.13*pores); m.roughness=.665+.062*fine.g;
     m.wet=.219; m.scatter=.19;
+    if(uRealistic){
+      // Damp periosteum with a cooler ivory surface and vascular foramina.
+      m.pigment*=vec3(.904,.922,.958);
+      m.pigment+=vec3(.014,-.033,-.029)*smoothstep(.14,.59,wash.r+.23*mottled.b);
+      cleft=.44*joint+.24*pores;
+    }
   }else if(uKind==ENAMEL){
     float crown=smoothstep(-.54,.68,vM.z+.059*wash.r);
     vec4 ridge=field(p*vec3(3.5,.19,3.5));
@@ -207,6 +251,17 @@ Tissue tissue(vec3 p,vec3 n,vec3 v){
     m.height=.068*bundle.r+.019*strand.g+.008*filament.a;
     m.wet=.53+.17*collagen; m.roughness=.37+.05*bow.a-.075*collagen;
     m.cavity=.041*sat(-bundle.r); m.scatter=.81;
+    if(uRealistic){
+      // Dark red fascicles with fine, pale connective partitions following
+      // the actual fibre coordinates. Fluid lodges beside the raised strands.
+      float septum=sat(.63*seam+.28*smoothstep(.36,.73,strand.g+.28*bow.a));
+      vec3 belly=mix(vec3(.282,.051,.059),vec3(.73,.254,.191),sat(level+.075*bow.b));
+      vec3 tendon=vec3(.887,.792,.683)+.065*strand.r+.036*filament.r;
+      m.pigment=mix(belly,tendon,sat(.91*fascia+.66*septum));
+      m.height+=.024*septum+.009*filament.r;
+      cleft=smoothstep(.08,.68,-bundle.r-.21*strand.g)*(.57-.41*collagen);
+      m.cavity+=.21*cleft;
+    }
   }else if(uKind==TONGUE){
     float dorsal=smoothstep(-.23,.69,vM.w);
     float papilla=field(q*2.89).g, bud=smoothstep(.3,.72,papilla);
@@ -249,8 +304,10 @@ Tissue tissue(vec3 p,vec3 n,vec3 v){
     m.height=.021*mottled.g+.028*fine.b+.012*grain.g-(lobular?.113:.02)*pits;
     m.roughness=.267+.056*wash.r+.036*grain.r; m.scatter=.87; m.wet=.92;
     m.cavity=.54*hollow+.12*pits;
+    cleft=(lobular?.35:.13)*pits;
   }
   m.pigment=pow(clamp(m.pigment,vec3(.004),vec3(1.)),vec3(2.2));
+  if(uRealistic)specimenFilm(m,p,n,wash,mottled,fine,cleft);
   return m;
 }`;
 })(globalThis[Symbol.for('cranial.study')]);

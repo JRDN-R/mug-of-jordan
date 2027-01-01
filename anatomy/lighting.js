@@ -2,28 +2,60 @@
 // programs. The scanned head retains its own skin lighting and expressions.
 (function lighting(S) {
   'use strict';
+  // Fixed 100 mm near plane, infinite far plane. Zoom only changes focal
+  // length. Even with the pivot on a peripheral landmark the entire head fits
+  // between the planes. Contact shading must invert this same projection.
+  S.cameraDepth=`
+const float CAMERA_NEAR=.1;
+float clipZ(float d){return d-2.*CAMERA_NEAR;}
+float distanceMM(float depth){return CAMERA_NEAR*1000./max(.00001,1.-depth);}
+`;
   const common = `#version 300 es
 precision highp float;
 precision highp int;
 ${S.constants}
 ${S.gaze}
 uniform mat3 uRot;
-uniform vec3 uCenter;
+uniform vec3 uCenter,uLamp;
 uniform vec2 uLook;
 uniform float uExtent;
 uniform int uKind;
+uniform bool uRealistic;
 const vec3 KEY=vec3(-.51037,.63199,.58313);
+const float LIGHT_NEAR=8.;
 vec3 lightFrame(vec3 p){
-  vec3 right=normalize(vec3(KEY.z,0.,-KEY.x));
-  return vec3(dot(p,right),dot(p,cross(KEY,right)),-dot(p,KEY));
+  vec3 axis=uRealistic?normalize(uLamp):KEY;
+  vec3 right=normalize(vec3(axis.z,0.,-axis.x));
+  return vec3(dot(p,right),dot(p,cross(axis,right)),-dot(p,axis));
 }
 `;
+  S.vaultCenter=[.8,30,-10];
+  const registration=`
+uniform highp sampler3D uVault;
+uniform int uCranial;
+// Constrain only the independently generated intracranial surfaces. Use the
+// same fit for the pial tree, neural activity and their cast shadows.
+vec3 registered(vec3 p){
+  if(uCranial==0)return p;
+  vec3 r=p-vec3(${S.vaultCenter.join(',')});
+  float major=max(max(abs(r.x),abs(r.y)),abs(r.z));
+  float scale=.5-1.5/float(textureSize(uVault,0).x);
+  float wall=127.5*textureLod(uVault,.5+r*(scale/max(.01,major)),0.).r;
+  float radius=length(r);
+  // Soft limit with a small clearance. Leave the cord and exiting branches
+  // unconstrained at the skull base, and leave unmeasured rays alone.
+  float w=uCranial==2?smoothstep(1.,14.,p.y):smoothstep(-44.,-25.,p.y);
+  float excess=max(0.,radius+2.6-wall);
+  float inset=excess*excess/(excess+1.4);
+  return p-r*(w*inset/max(1.,radius));
+}`;
   const attributes = `
+${registration}
 layout(location=0) in vec3 aPosition;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec4 aData;
 vec3 position(inout vec3 n){
-  vec3 p=aPosition/192.;
+  vec3 p=registered(aPosition/192.);
   if(uKind==GLOBE || uKind==SCLERAL || uKind==RECTUS){
     vec3 pole=eyeCenter(p.x);
     mat3 g=gaze(uLook);
@@ -35,13 +67,14 @@ vec3 position(inout vec3 n){
   S.shadowVert=common+attributes+`
 void main(){
   vec3 n=aNormal;
-  gl_Position=vec4(lightFrame(uRot*(position(n)-uCenter))/uExtent,1.);
+  vec3 q=lightFrame(uRot*(position(n)-uCenter)-uLamp);
+  gl_Position=uRealistic?vec4(q.xy/uExtent,q.z-2.*LIGHT_NEAR,q.z):vec4(q/uExtent,1.);
 }`;
   S.shadowFrag=`#version 300 es
 precision highp float;
 void main(){}
 `;
-  S.studyVert=common+attributes+`
+  S.studyVert=common+attributes+S.cameraDepth+`
 uniform vec3 uPivot;
 uniform float uDist;
 uniform vec2 uScale,uShift;
@@ -53,9 +86,9 @@ void main(){
   vec3 n=aNormal,h=position(n);
   vec3 p=uRot*(h*.001-uPivot);
   float d=uDist-p.z;
-  gl_Position=vec4(p.xy*uScale+uShift*d,-p.z*2.,d);
+  gl_Position=vec4(p.xy*uScale+uShift*d,clipZ(d),d);
   vP=aPosition/192.; vNormal=uRot*n; vView=vec3(-p.xy,d); vM=aData*uDataScale;
-  vLight=lightFrame(uLightRot*(h-uCenter));
+  vLight=uLightRot*(h-uCenter)-uLamp;
 }`;
   S.studyFrag=common+`
 precision highp sampler3D;
@@ -80,18 +113,23 @@ vec3 relief(vec3 n,float h){
   return normalize(n-g/(1.+length(g)*.66));
 }
 float visibility(vec3 n) {
-  vec3 local=lightFrame(n);
-  vec2 slope=local.xy/max(.45,-local.z);
-  float pitch=2.*uExtent/(float(textureSize(uLightMap,0).x)*uTile.z);
+  vec3 local=lightFrame(n), p=lightFrame(vLight);
+  // The torch is a nearby source, not an orthographic sun. Filter on the
+  // receiver plane in mm, then project each depth into the shadow map.
+  float span=uRealistic?uExtent*p.z:uExtent;
+  float tilt=uRealistic?dot(local.xy,p.xy)/p.z:0.;
+  vec2 slope=local.xy/max(.45,-local.z-tilt);
+  float pitch=2.*span/(float(textureSize(uLightMap,0).x)*uTile.z);
   float bias=.048+pitch*(.83+min(1.6,length(slope))*.56);
-  float radius=clamp(uExtent*.0076,.31,1.24);
+  float radius=clamp(span*(uRealistic?.0054:.0076),.31,1.24);
   vec2 arm=vec2(.92,.39);
   float sum=0.;
   // In Portrait the six systems have separate tiles in the same shadow atlas.
   int taps=uTile.w<.75 ? 8 : 15;
   for(int i=0;i<taps;++i){
     vec2 delta=radius*arm*sqrt((float(i)+.45)/float(taps));
-    vec3 q=.5+(vLight+vec3(delta,dot(delta,slope)-bias))*(.5/uExtent);
+    float z=p.z+dot(delta,slope)-bias;
+    vec3 q=vec3(.5+(p.xy+delta)*(.5/span),uRealistic?1.-LIGHT_NEAR/z:.5+.5*z/span);
     q.xy=uTile.xy+clamp(q.xy,.001,.999)*uTile.zw;
     sum+=texture(uLightMap,q);
     arm=mat2(-.73737,.67549,-.67549,-.73737)*arm;
@@ -120,6 +158,38 @@ vec3 displayColor(vec3 c){
   c=min(c,.79)+.21*over/(.21+over);
   return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));
 }
+// Warm, finite side light against a dark room. A broad cool reflection above
+// the specimen picks out moist ridges without lifting every shadow to grey.
+vec3 specimenLight(Tissue m,vec3 base,vec3 n,vec3 v,float shadow){
+  vec3 lamp=-normalize(vLight);
+  float energy=38900./(dot(vLight,vLight)+7100.);
+  vec3 soft=normalize(vec3(.12,.39,1.)),rim=normalize(vec3(.71,.65,-.52));
+  float facing=sat(dot(base,soft)),nv=sat(dot(n,v)),occ=sat(m.cavity);
+  vec3 ambient=mix(vec3(.019,.011,.009),vec3(.034,.039,.052),.5+.5*base.y);
+  ambient+=vec3(.132,.119,.117)*pow(facing,1.62);
+  ambient+=vec3(.115,.141,.184)*pow(sat(dot(base,rim)),2.8);
+  vec3 incident=energy*vec3(1.,.595,.349)*diffuse(dot(base,lamp),m.scatter*.84);
+  vec3 bounce=vec3(.054,.016,.011)*m.scatter*(1.-shadow);
+  vec3 light=ambient+incident*(shadow+bounce);
+  vec3 color=m.pigment*light*(1.-occ*vec3(.78,.89,.93));
+
+  // A broad reflection from the tissue and a second, tighter one from its
+  // moisture film. Keep glints out of the primary light's cast shadows.
+  float rough=clamp(m.roughness,.135,.86);
+  float film=.72*specular(n,v,lamp,rough,.128)+.28*specular(n,v,lamp,.63*rough,.049);
+  vec3 gloss=vec3(1.,.75,.53)*film*energy*shadow;
+  gloss+=vec3(.147,.161,.186)*specular(n,v,soft,rough,.137);
+  gloss+=vec3(.24,.27,.33)*specular(n,v,rim,rough,.108);
+  vec3 env=reflect(-v,n);
+  float fresnel=.021+.979*pow(1.-nv,5.);
+  gloss+=vec3(.118,.138,.163)*fresnel*sq(sat(.44+.56*env.y));
+  if(uKind==GLOBE){
+    // The iris texture already contains the original corneal reflection.
+    float iris=smoothstep(7.7,8.41,vM.z)*(1.-smoothstep(4.75,5.16,length(vM.xy)));
+    gloss*=1.-.89*iris;
+  }
+  return color+gloss*m.wet*sq(1.-.76*occ);
+}
 void main(){
   vec3 v=normalize(vView), geom=vNormal*inversesqrt(max(1.e-12,dot(vNormal,vNormal)));
   if(dot(geom,geom)<.01)geom=v;
@@ -128,6 +198,11 @@ void main(){
   vec3 n=relief(geom,m.height);
   vec3 base=normalize(mix(n,geom,.28));
   float nv=sat(dot(n,v)), shadow=visibility(geom);
+  if(uRealistic){
+    // No neck fade or view-dependent removal of the far cheek/scalp.
+    frag=vec4(displayColor(specimenLight(m,base,n,v,shadow)),1.);
+    return;
+  }
   vec3 fill=normalize(vec3(.78,.17,.54)), rim=normalize(vec3(.68,.63,-.56));
   float occ=sat(m.cavity), scatter=m.scatter;
   vec3 occlusion=1.-occ*mix(vec3(.84),vec3(.662,.821,.872),scatter);
@@ -179,6 +254,8 @@ void main(){
   // convolutions. The same timebase drives the terminal synapse flashes.
   S.pulseVert=`#version 300 es
 precision highp float;
+${S.cameraDepth}
+${registration}
 layout(location=0) in vec3 aPosition;
 layout(location=1) in vec3 aTangent;
 layout(location=2) in vec4 aData;
@@ -187,12 +264,13 @@ uniform vec3 uPivot;
 uniform vec2 uScale,uShift,uPixel;
 uniform vec4 uDataScale;
 uniform float uDist,uTime,uPPM;
-uniform bool uDots;
+uniform bool uDots,uRealistic;
 out vec4 vTrace;
 void main(){
-  vec3 p=uRot*(aPosition*(.001/192.)-uPivot);
+  vec3 p=uRot*(registered(aPosition/192.)*.001-uPivot);
   float d=uDist-p.z;
-  gl_Position=vec4(p.xy*uScale+uShift*d,-p.z*2.-.00055,d);
+  // No overlay depth bias in the specimen: even fine vessels can occlude it.
+  gl_Position=vec4(p.xy*uScale+uShift*d,clipZ(d)-(uRealistic?0.:.000094),d);
   vec4 trace=aData*uDataScale;
   float seed=trace.y;
   float period=4.27+2.94*fract(seed*1.61);
@@ -241,10 +319,11 @@ uniform sampler2D uHead,uSelected;
 uniform highp sampler2D uDepth;
 uniform vec2 uPixel;
 uniform float uReveal,uContext,uPPM,uDist,uWeight;
-uniform bool uShaded;
+uniform bool uShaded,uRealistic;
 uniform float uTorch;
 out vec4 frag;
-float depthMM(vec2 pos){return uDist*1000./(1.5-texture(uDepth,pos).r);}
+${S.cameraDepth}
+float depthMM(vec2 pos){return distanceMM(texture(uDepth,pos).r);}
 float slope(float a,float b){return abs(a)<abs(b)?a:b;}
 float contact(float z){
   float pitch=z/(uDist*1000.*uPPM);
@@ -267,11 +346,19 @@ float contact(float z){
 }
 void main(){
   vec4 surface=texture(uSelected,uv);
-  // A combined image already has contact shading from each layer's own depth.
+  // Only the illustration stack has already been shaded per layer. The
+  // specimen uses the nearest depth across all systems for contact shadows.
   if(!uShaded && surface.a>.28){
     float z=depthMM(uv);
-    float occlusion=z<940.?contact(z):0.;
-    surface.rgb*=1.-vec3(.803,.976,1.021)*occlusion;
+    float occlusion=z<1000.?contact(z):0.;
+    surface.rgb*=1.-vec3(.803,.976,1.021)*occlusion*(uRealistic?1.27:1.);
+  }
+  if(uRealistic){
+    // Coverage at silhouettes is resolved against black, never against skin
+    // or another system. No exposure control or system weights in this path.
+    surface.rgb*=1.+(uTorch-1.)*vec3(.39,.28,.18);
+    frag=vec4(surface.rgb,1.);
+    return;
   }
   // Stack a single resolved, premultiplied surface per system.
   if(uWeight>0.){frag=surface*uWeight;return;}

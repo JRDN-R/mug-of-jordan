@@ -36,9 +36,36 @@
     return texture;
   }
 
+  // Record the nearest wall of the refined cranium in directions from inside
+  // the vault. A thin shell of a 3D texture gives continuous filtering across
+  // cube edges. This is a fit constraint, not an extra occluder: only the
+  // actual triangles can hide anything and holes remain open.
+  function vaultProfile(gl,vertices){
+    const n=100, mid=(n-1)*.5, walls=new Uint8Array(n*n*n).fill(255);
+    const [cx,cy,cz]=S.vaultCenter;
+    for(let i=0;i<vertices.length;i+=10){
+      const x=vertices[i]/192-cx,y=vertices[i+1]/192-cy,z=vertices[i+2]/192-cz;
+      const radius=Math.hypot(x,y,z);
+      if(radius<15)continue;
+      const scale=(mid-1)/Math.max(Math.abs(x),Math.abs(y),Math.abs(z));
+      const k=Math.round(mid+x*scale)+n*Math.round(mid+y*scale)+n*n*Math.round(mid+z*scale);
+      const distance=Math.round(radius*2);
+      // A one-texel footprint bridges the spacing between sampled vertices.
+      for(let t=-n*n;t<=n*n;t+=n*n)for(let j=k+t-n;j<=k+t+n;j+=n){
+        for(let a=j-1;a<=j+1;a++)walls[a]=Math.min(walls[a],distance);
+      }
+    }
+    const texture=gl.createTexture(),target=gl.TEXTURE_3D;
+    gl.activeTexture(gl.TEXTURE6);gl.bindTexture(target,texture);
+    gl.texImage3D(target,0,gl.R8,n,n,n,0,gl.RED,gl.UNSIGNED_BYTE,walls);
+    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    return texture;
+  }
+
   S.open = function open(options) {
     const {gl,cv,dist,fit,link,quad,camera,activeTex,createTexture,clear,msaa,
-           portrait,selected,other,input,eye}=options;
+           portrait,selected,other,input,eye,torch}=options;
     const high=!(navigator.deviceMemory<=4 || (matchMedia('(pointer:coarse)').matches && (navigator.hardwareConcurrency||4)<8));
     const models=new Map(), studies=new Map();
     const shadow=link(S.shadowVert,S.shadowFrag), surface=link(S.studyVert,S.studyFrag);
@@ -56,8 +83,10 @@
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     if(!valid)throw Error('Unable to allocate a shadow map.');
 
+    let vault;
     function upload({name,vertices,faces,lo,hi,scale}) {
       const [tag,material]=name.split(':'), kind=S.kinds[material];
+      if(material==='vault')vault=vaultProfile(gl,vertices);
       const points=material==='synapse', signal=material==='arbor'||points;
       if(!kind&&!signal)throw Error('Unknown tissue: '+name);
       const vao=gl.createVertexArray(), vertex=gl.createBuffer();
@@ -78,7 +107,9 @@
       const type=faces.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
       const nearSide=['myoface','myoneck','surfaceA','surfaceV'].includes(tag);
       const moving=['globe','scleral','rectus'].includes(material);
-      return {tag,material,kind,signal,points,lo,hi,scale,vao,count,type,nearSide,moving};
+      const cranial=tag==='mantle'||tag==='hind'||material==='piaA'||material==='piaV'?1:
+        tag==='artery'||tag==='vein'?2:0;
+      return {tag,material,kind,signal,points,lo,hi,scale,vao,count,type,nearSide,moving,cranial};
     }
     function checkGPU(stage){
       const err=gl.getError();
@@ -166,16 +197,54 @@
       }
       return studies.get(key);
     }
-    function issue(m,prog){
+    // Assemble one unweighted scene. The focus filter applies only to its own
+    // system. Outside-first submission saves fragment work; depth, not the
+    // order in which buttons were pressed, decides the visible surface.
+    function specimen(view){
+      const key='specimen:'+view.selection;
+      if(!studies.has(key)){
+        const group=[];
+        for(const id of [6,5,4,2,3,1]){
+          if(!view.layers.has(id))continue;
+          if(view.zone&&id===view.layer){
+            const focus=isolated(view);
+            group.push(...focus.body,...focus.signals);
+          }else group.push(...models.get(id));
+        }
+        const scene=makeScene(group);
+        scene.enclosed=scene.body.some(m=>m.material==='vault');
+        studies.set(key,scene);
+      }
+      return studies.get(key);
+    }
+    function bindVault(prog){
+      gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,vault);gl.uniform1i(prog.Vault,6);
+    }
+    function issue(m,prog,scene){
       gl.bindVertexArray(m.vao);
+      gl.uniform1i(prog.Cranial,scene.enclosed?m.cranial:0);
       if(prog!==shadow)gl.uniform4fv(prog.DataScale,m.scale);
       if(m.signal)gl.uniform1i(prog.Dots,m.points?1:0);
       else gl.uniform1i(prog.Kind,m.kind);
       if(m.points)gl.drawArrays(gl.POINTS,0,m.count);
       else gl.drawElements(gl.TRIANGLES,m.count,m.type,0);
     }
-    function setLight(prog,scene,look){
-      gl.uniform3fv(prog.Center,scene.center);gl.uniform1f(prog.Extent,scene.extent);gl.uniform2fv(prog.Look,look);
+    function setLight(prog,scene,view,look=view.look){
+      let {center,extent}=scene, lamp=[0,0,0];
+      if(view.realistic){
+        // Keep the emitter at the torch's resting position as the model
+        // rotates. Neither panning nor focusing changes the incident light.
+        const [x,y,z]=center,r=lightRot;
+        lamp=torch.map((t,i)=>t-r[i]*x-r[i+3]*y-r[i+6]*z);
+        const d=Math.hypot(...lamp);
+        // Tight perspective frustum for smaller studies. The full head and
+        // neck fit in a wider cone aimed at the atlas origin.
+        if(extent<d*.75)extent=extent/Math.sqrt(d*d-extent*extent);
+        else{center=[0,0,0];lamp=torch;extent=1.35;}
+      }
+      bindVault(prog);
+      gl.uniform1i(prog.Realistic,view.realistic?1:0);gl.uniform3fv(prog.Lamp,lamp);
+      gl.uniform3fv(prog.Center,center);gl.uniform1f(prog.Extent,extent);gl.uniform2fv(prog.Look,look);
     }
     function bindField(prog){
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_3D,field);gl.uniform1i(prog.Field,4);
@@ -184,7 +253,7 @@
     // the light-space transforms through zoom, pan and small idle movements.
     let lightKey='',lightRot,lightLook,lastScene='';
     function shadows(scenes,view){
-      const key=view.selection||'portrait';
+      const key=(view.realistic?'specimen:':'')+(view.selection||'portrait');
       const tolerance=view.layer ? .00001 : .047;
       const changed=key!==lightKey||view.rot.some((x,i)=>Math.abs(x-lightRot[i])>tolerance);
       const gazeChanged=changed||view.look.some((x,i)=>Math.abs(x-lightLook[i])>.19);
@@ -201,8 +270,8 @@
         if(!changed){
           gl.enable(gl.SCISSOR_TEST);gl.scissor(...scene.viewport);gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST);
         }
-        setLight(shadow,scene,lightLook);
-        for(const m of scene.body)issue(m,shadow);
+        setLight(shadow,scene,view,lightLook);
+        for(const m of scene.body)issue(m,shadow,scene);
       }
       gl.viewport(0,0,cv.width,cv.height);
     }
@@ -233,11 +302,11 @@
     }
     function paint(scene,view){
       const rect=[cv.width,cv.height,0,0];
-      const visible=scene.body.filter(m=>inFrame(m,view,rect));
+      const visible=view.realistic?scene.body:scene.body.filter(m=>inFrame(m,view,rect));
       if(scene.weight&&!visible.length)return null;
       const target=msaa?.ready?msaa:selected;
       gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
-      clear(target);camera(surface,view.rot,view.px,view.shift,view.pivot);setLight(surface,scene,view.look);
+      clear(target);camera(surface,view.rot,view.px,view.shift,view.pivot);setLight(surface,scene,view);
       activeTex(3,eye);gl.uniform1i(surface.Eye,3);
       bindField(surface);activeTex(5,lightMap);gl.uniform1i(surface.LightMap,5);
       gl.uniformMatrix3fv(surface.LightRot,false,lightRot);gl.uniform4fv(surface.Tile,scene.tile);
@@ -245,7 +314,7 @@
       gl.uniform1i(surface.Dark,view.dark?1:0);
       for(const m of visible){
         gl.uniform1i(surface.NearSide,scene.weight&&m.nearSide?1:0);
-        issue(m,surface);
+        issue(m,surface,scene);
       }
       if(target!==selected)resolve(target,selected,scene.weight?rect:undefined);
       return rect;
@@ -253,9 +322,10 @@
     function activity(scene,view){
       gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
       camera(pulse,view.rot,view.px,view.shift,view.pivot);
+      bindVault(pulse);gl.uniform1i(pulse.Realistic,view.realistic?1:0);
       gl.uniform1f(pulse.Time,view.time);gl.uniform1f(pulse.PPM,view.ppm);gl.uniform2f(pulse.Pixel,1/cv.width,1/cv.height);
       gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.colorMask(true,true,true,false);
-      for(const m of scene.signals)issue(m,pulse);
+      for(const m of scene.signals)issue(m,pulse,scene);
       gl.colorMask(true,true,true,true);gl.disable(gl.BLEND);gl.depthMask(true);
     }
     function present(view,color,weight=0,shaded=false){
@@ -266,14 +336,14 @@
       activeTex(2,selected.depth);gl.uniform1i(finish.Depth,2);
       gl.uniform1f(finish.PPM,view.ppm);gl.uniform1f(finish.Dist,dist);gl.uniform2f(finish.Pixel,1/cv.width,1/cv.height);
       gl.uniform1f(finish.Reveal,view.reveal);gl.uniform1f(finish.Context,view.context);gl.uniform1f(finish.Weight,weight);
-      gl.uniform1i(finish.Shaded,shaded?1:0);
+      gl.uniform1i(finish.Shaded,shaded?1:0);gl.uniform1i(finish.Realistic,view.realistic?1:0);
       gl.uniform1f(finish.Torch,view.dark?view.pulse:0);
       if(weight){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.disable(gl.BLEND);
     }
     function draw(view){
-      if(view.layers.size>1){
+      if(!view.realistic&&view.layers.size>1){
         const scenes=composite.filter(s=>view.layers.has(s.layer)).map(s=>{
           if(!view.zone||s.layer!==view.layer)return s;
           // Preserve the system's shadow tile when focusing a subset of it.
@@ -291,8 +361,10 @@
         present(view,other.color,0,true);
         return view.dark||animated;
       }
-      const scene=isolated(view), key=view.key+'|'+view.flow;
-      if(lastScene!==key||scene.eyes||view.flow){
+      // One shadow map, one depth clear and one resolve for the entire
+      // specimen. Optional signals test against that same combined depth.
+      const scene=view.realistic?specimen(view):isolated(view), key=view.key+'|'+view.flow;
+      if(lastScene!==key||(!view.realistic&&scene.eyes)||view.flow){
         shadows([scene],view);paint(scene,view);lastScene=key;
       }
       const flash=view.signals&&scene.signals.length>0;
