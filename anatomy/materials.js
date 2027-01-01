@@ -12,6 +12,45 @@ mat3 gaze(vec2 look){
   vec2 a=look*vec2(.082,.06), c=cos(a), s=sin(a);
   return mat3(1.,0.,0.,0.,c.y,-s.y,0.,s.y,c.y)*mat3(c.x,0.,-s.x,0.,1.,0.,s.x,0.,c.x);
 }`;
+  // The projected eyes under the scanned lids and the refracted anatomical
+  // globes sample the same pigment in millimetres, with one seed per side.
+  S.eyeSource = `
+const vec3 SCLERA_WHITE=vec3(.941,.923,.884);
+float sat(float a){return clamp(a,0.,1.);}
+vec4 field(vec3 p){return texture(uField,p*(1./32.),-.18)*2.-1.;}
+float lineAA(float x,float w){
+  float a=.54*fwidth(x);
+  return bell(x/(w+a))*(w/(w+a));
+}
+float irisCoverage(float rim){return 1.-smoothstep(4.73,5.15,rim);}
+vec3 irisPigment(vec2 xy,float rim,float side){
+  float r=length(xy), pupil=1.09+.047*sin(.87*uTime)+.026*sin(1.37*uTime+.42);
+  float t=sat((r-pupil)/(4.75-pupil)), seed=13.47*side;
+  vec2 d=xy/max(.021,r), tangent=vec2(-d.y,d.x);
+  vec4 lobes=field(vec3(d*3.85,seed+t*1.6));
+  vec4 bundles=field(vec3(d*12.5,seed+t*2.8));
+  vec2 dir=d+tangent*(.031*lobes.g+.009*bundles.b);
+  vec4 streak=field(vec3(dir*33.,seed+t*3.9));
+  vec4 silk=field(vec3(dir*83.,seed+t*7.));
+  float edge=.31+.085*lobes.r+.046*bundles.a+.022*streak.b;
+  float collarette=bell((t-edge)/.047);
+  float crypt=bell((t-edge-.04)/.16)*smoothstep(.06,.69,bundles.r+.28*streak.g);
+  float fibres=.43*streak.r+.29*silk.g+.39*bundles.g+.22*lobes.b;
+  // Steel blue-gray, with a little sage showing between the inner fibres.
+  float sage=clamp(.115+.26*lobes.g+.18*bundles.r+.24*bell((t-.27)/.24),0.,.62);
+  vec3 stroma=mix(vec3(.366,.471,.551),vec3(.459,.538,.469),sage);
+  stroma+=vec3(.234,.256,.259)*(fibres+.24*collarette+.19*lobes.r);
+  stroma*=1.-.51*crypt;
+  float furrow=t+.014*lobes.g+.008*bundles.g;
+  float folds=lineAA(furrow-.71,.008)+lineAA(furrow-.806,.011)+lineAA(furrow-.851,.006);
+  stroma*=1.-.28*folds*smoothstep(-.55,.62,lobes.a);
+  stroma*=.83+.14*smoothstep(-3.6,.5,-xy.y)+.14*bell((t-.53)/.31);
+  float ring=smoothstep(4.09,4.8,rim+.054*lobes.g+.028*streak.r);
+  vec3 iris=mix(stroma,vec3(.145,.165,.177)+.024*bundles.b,ring);
+  iris=mix(vec3(.065,.076,.081),iris,smoothstep(.002,.068,t));
+  float aa=clamp(.54*fwidth(r),.032,.21);
+  return mix(vec3(.005),max(iris,vec3(0.)),smoothstep(pupil-aa,pupil+aa,r));
+}`;
   S.materialSource = `
 struct Tissue {
   vec3 pigment;
@@ -22,57 +61,24 @@ struct Tissue {
   float cavity;
 };
 const mat3 TURN=mat3(0.,.8,.6, -.8,.36,-.48, -.6,-.48,.64);
-float sat(float a){return clamp(a,0.,1.);}
 float sq(float a){return a*a;}
 float bell(float a){return exp(-a*a);}
-vec4 field(vec3 p){return texture(uField,p*(1./32.),-.18)*2.-1.;}
-float lineAA(float x,float w){
-  float a=.54*fwidth(x);
-  return bell(x/(w+a))*(w/(w+a));
-}
+${S.eyeSource}
 vec3 sclera(vec3 p,vec4 wash,vec4 grain){
   float pink=.51*smoothstep(2.4,8.7,-p.z)+.17*smoothstep(7.,9.,abs(p.x));
-  vec3 shade=mix(vec3(.941,.903,.846),vec3(.832,.576,.5),pink);
+  vec3 shade=mix(SCLERA_WHITE,vec3(.832,.576,.5),pink);
   float distanceToRim=length(p.xy)-5.07;
-  shade=mix(shade,vec3(.55,.512,.483),.57*bell(distanceToRim/.53)*smoothstep(6.5,8.5,p.z));
+  shade=mix(shade,vec3(.55,.55,.535),.57*bell(distanceToRim/.53)*smoothstep(6.5,8.5,p.z));
   shade+=vec3(.018,.033,.043)*wash.b+.021*grain.r;
   return shade;
 }
-
-// The view ray is refracted at the corneal bulge into a shallow iris cup.
-// Stroma, crypts, collarette, contraction furrows and limbus are distinct bands.
 vec3 eyePigment(vec3 p,vec3 n,vec3 v,vec4 wash,vec4 grain){
   vec3 white=sclera(p,wash,grain);
   vec3 ray=transpose(uRot*gaze(uLook))*refract(-v,n,1./1.376);
-  float cup=7.98+.22*bell((length(p.xy)-2.79)/1.65);
+  float rim=length(p.xy), cup=7.98+.22*bell((rim-2.79)/1.65);
   vec2 xy=p.xy+ray.xy*(cup-p.z)/min(-.21,ray.z);
-  float r=length(xy), front=smoothstep(7.7,8.41,p.z);
-  float pupil=1.46+.077*sin(.87*uTime)+.045*sin(1.37*uTime+.42);
-  float t=sat((r-pupil)/(4.87-pupil)), seed=13.47*vM.w;
-  vec2 d=xy/max(.021,r), tangent=vec2(-d.y,d.x);
-  vec4 lobes=field(vec3(d*9.,seed+t*1.9));
-  vec4 bundles=field(vec3(d*23.,seed+t*3.6));
-  vec2 dir=d+tangent*(.036*lobes.g+.008*bundles.b);
-  vec4 streak=field(vec3(dir*81.,seed+t*4.4));
-  vec4 silk=field(vec3(dir*184.,seed+t*9.));
-  float edge=.302+.087*lobes.r+.042*bundles.a+.023*streak.b;
-  float collarette=bell((t-edge)/.047);
-  float crypt=bell((t-edge-.048)/.16)*smoothstep(.06,.69,bundles.r+.28*streak.g);
-  float lines=.42*streak.r+.31*silk.g+.39*bundles.g+.21*lobes.b;
-  float gold=sat(.32+lobes.g*.6+.33*bundles.r+.64*(1.-smoothstep(edge-.06,edge+.08,t)));
-  vec3 stroma=mix(vec3(.296,.321,.254),vec3(.58,.353,.148),gold);
-  stroma+=vec3(.294,.243,.154)*(lines+.37*collarette+.21*lobes.r);
-  stroma*=1.-.61*crypt;
-  float furrow=t+.014*lobes.g+.008*bundles.g;
-  float folds=lineAA(furrow-.71,.008)+lineAA(furrow-.806,.011)+lineAA(furrow-.851,.006);
-  stroma*=1.-.34*folds*smoothstep(-.55,.62,lobes.a);
-  stroma+=vec3(.23,.143,.058)*smoothstep(.46,.82,silk.b+bundles.g*.52)*bell((t-.32)/.34);
-  stroma*=.76+.23*smoothstep(-3.6,.5,-xy.y)+.19*bell((t-.53)/.31);
-  vec3 iris=mix(stroma,vec3(.072,.049,.032),smoothstep(.84,.995,t+.022*lobes.g));
-  iris=mix(vec3(.036,.019,.012),iris,smoothstep(.002,.075,t));
-  iris=mix(vec3(.011,.007,.004),iris,smoothstep(pupil-.046,pupil+.043,r));
-  float limbus=front*(1.-smoothstep(4.68,5.19,length(p.xy)+.043*grain.r));
-  return mix(white,iris,limbus);
+  float limbus=smoothstep(7.7,8.41,p.z)*irisCoverage(rim+.043*grain.r);
+  return mix(white,irisPigment(xy,rim,vM.w),limbus);
 }
 
 // Four territories meet at the bregma and lambda. Finer, interdigitating

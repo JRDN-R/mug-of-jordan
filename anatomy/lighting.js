@@ -1,5 +1,5 @@
-// WebGL 2 programs used only by the six studies. Portrait keeps its supplied
-// lighting, mesh, expression projection and six-system composite.
+// Both the individual systems and the Portrait reveal use these WebGL 2
+// programs. The scanned head retains its own skin lighting and expressions.
 (function lighting(S) {
   'use strict';
   const common = `#version 300 es
@@ -23,7 +23,7 @@ layout(location=0) in vec3 aPosition;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec4 aData;
 vec3 position(inout vec3 n){
-  vec3 p=aPosition;
+  vec3 p=aPosition/192.;
   if(uKind==GLOBE || uKind==SCLERAL || uKind==RECTUS){
     float signX=sign(p.x);
     vec3 pole=vec3(signX*25.454-.12,-.91,61.21+.39*signX);
@@ -46,6 +46,8 @@ void main(){}
 uniform vec3 uPivot;
 uniform float uDist;
 uniform vec2 uScale,uShift;
+uniform mat3 uLightRot;
+uniform vec4 uDataScale;
 out vec3 vP,vNormal,vView,vLight;
 out vec4 vM;
 void main(){
@@ -53,8 +55,8 @@ void main(){
   vec3 p=uRot*(h*.001-uPivot);
   float d=uDist-p.z;
   gl_Position=vec4(p.xy*uScale+uShift*d,-p.z*2.,d);
-  vP=aPosition; vNormal=uRot*n; vView=vec3(-p.xy,d); vM=aData;
-  vLight=lightFrame(uRot*(h-uCenter));
+  vP=aPosition/192.; vNormal=uRot*n; vView=vec3(-p.xy,d); vM=aData*uDataScale;
+  vLight=lightFrame(uLightRot*(h-uCenter));
 }`;
   S.studyFrag=common+`
 precision highp sampler3D;
@@ -63,8 +65,9 @@ in vec3 vP,vNormal,vView,vLight;
 in vec4 vM;
 uniform sampler3D uField;
 uniform sampler2DShadow uLightMap;
+uniform vec4 uTile;
 uniform float uTime;
-uniform bool uFlow;
+uniform bool uFlow,uNearSide;
 out vec4 frag;
 ${S.materialSource}
 
@@ -80,19 +83,21 @@ vec3 relief(vec3 n,float h){
 float visibility(vec3 n) {
   vec3 local=lightFrame(n);
   vec2 slope=local.xy/max(.45,-local.z);
-  float pitch=2.*uExtent/float(textureSize(uLightMap,0).x);
+  float pitch=2.*uExtent/(float(textureSize(uLightMap,0).x)*uTile.z);
   float bias=.048+pitch*(.83+min(1.6,length(slope))*.56);
   float radius=clamp(uExtent*.0076,.31,1.24);
   vec2 arm=vec2(.92,.39);
   float sum=0.;
-  // A disk of hardware depth comparisons, tilted to the receiver plane.
-  for(int i=0;i<15;++i){
-    vec2 delta=radius*arm*sqrt((float(i)+.45)/15.);
-    vec3 q=vLight+vec3(delta,dot(delta,slope)-bias);
-    sum+=texture(uLightMap,.5+q*(.5/uExtent));
+  // In Portrait the six systems have separate tiles in the same shadow atlas.
+  int taps=uTile.w<.75 ? 8 : 15;
+  for(int i=0;i<taps;++i){
+    vec2 delta=radius*arm*sqrt((float(i)+.45)/float(taps));
+    vec3 q=.5+(vLight+vec3(delta,dot(delta,slope)-bias))*(.5/uExtent);
+    q.xy=uTile.xy+clamp(q.xy,.001,.999)*uTile.zw;
+    sum+=texture(uLightMap,q);
     arm=mat2(-.73737,.67549,-.67549,-.73737)*arm;
   }
-  return sum/15.;
+  return sum/float(taps);
 }
 vec3 diffuse(float cosine,float amount){
   vec3 width=amount*vec3(.48,.279,.21)+.045;
@@ -164,6 +169,14 @@ void main(){
   }
   color+=gloss*m.wet*sq(1.-.91*occ);
   float opacity=smoothstep(-142.,-109.,vP.y);
+  // In the composite, keep the far cheek and scalp from printing through
+  // the near side of the head. Isolated views still show the complete tree.
+  if(uNearSide){
+    vec3 dir=transpose(uRot)*vec3(0.,0.,1.);
+    float depth=dot(dir.xz,vP.xz+vec2(0.,6.));
+    opacity*=mix(smoothstep(-51.,-32.,depth),1.,smoothstep(.79,.87,abs(dir.y)));
+    if(opacity<.002)discard;
+  }
   frag=vec4(displayColor(color)*opacity,opacity);
 }`;
 
@@ -178,17 +191,19 @@ layout(location=2) in vec4 aData;
 uniform mat3 uRot;
 uniform vec3 uPivot;
 uniform vec2 uScale,uShift,uPixel;
+uniform vec4 uDataScale;
 uniform float uDist,uTime,uPPM;
 uniform bool uDots;
 out vec4 vTrace;
 void main(){
-  vec3 p=uRot*(aPosition*.001-uPivot);
+  vec3 p=uRot*(aPosition*(.001/192.)-uPivot);
   float d=uDist-p.z;
   gl_Position=vec4(p.xy*uScale+uShift*d,-p.z*2.-.00055,d);
-  float seed=aData.y;
+  vec4 trace=aData*uDataScale;
+  float seed=trace.y;
   float period=4.27+2.94*fract(seed*1.61);
-  float age=mod(uTime+seed-aData.x+.174,period)-.174;
-  float energy=abs(aData.z);
+  float age=mod(uTime+seed-trace.x+.174,period)-.174;
+  float energy=abs(trace.z);
   float head=exp(-pow(abs(age)*27.,2.));
   float start=smoothstep(-.049,.001,age);
   float tail=start*exp(-max(0.,age)*7.6);
@@ -200,10 +215,10 @@ void main(){
     vec2 xy=dir.xy+p.xy*dir.z/d;
     vec2 side=normalize(vec2(-xy.y,xy.x)+vec2(.00001));
     float size=clamp(pp*energy*(.39+.19*head),1.36,9.);
-    gl_Position.xy+=side*(sign(aData.z)*size)*2.*uPixel*d;
+    gl_Position.xy+=side*(sign(trace.z)*size)*2.*uPixel*d;
     gl_PointSize=1.;
   }else gl_PointSize=clamp((5.+pp*2.33)*(energy+.48*head),3.,82.);
-  vTrace=vec4(sign(aData.z),intensity,fract(aData.w+.18*aData.x),head);
+  vTrace=vec4(sign(trace.z),intensity,fract(trace.w+.18*trace.x),head);
 }`;
   S.pulseFrag=`#version 300 es
 precision highp float;

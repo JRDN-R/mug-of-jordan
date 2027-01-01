@@ -228,9 +228,6 @@ globalThis[Symbol.for('cranial.study')].generators.push(function tissue(K) {
       }
     }
   };
-  K.models[2] = K.models[5] = K.refit;
-  K.models[6] = function muscles(part, high, source) {
-    K.refit(part, high, source);
-    K.globes(part, high, 'orbit');
-  };
+  // The facial view borrows the actual globes from Vision after preloading.
+  K.models[2] = K.models[5] = K.models[6] = K.refit;
 });

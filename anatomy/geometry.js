@@ -117,9 +117,29 @@ globalThis[Symbol.for('cranial.study')].generators.push(function geometry(K) {
       }
     }
     pack() {
-      // For pulse ribbons the normal slot holds a tangent, not a lighting normal.
+      // Keep all six systems resident. Quantize only after sculpting and normal
+      // generation: 20 bytes/vertex, with 1/192 mm positions, signed unit normals
+      // (tangents for pulses), and separate scales for the four tissue channels.
       if (!this.tangents) this.normals();
-      return {name: this.name, vertices: this.v.slice(0, this.n * 10), faces: this.f.slice(0, this.count)};
+      const {v,n,count}=this, size=n*10, vertices=new Int16Array(size);
+      const lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity];
+      const scale=[1,this.tangents?64:1,1,1];
+      for (let i=0; i<size; i+=10) {
+        for (let j=0; j<3; ++j) {
+          const x=v[i+j]; lo[j]=min(lo[j],x); hi[j]=max(hi[j],x);
+          vertices[i+j]=Math.round(x*192);
+          vertices[i+3+j]=Math.round(clamp(v[i+3+j],-1,1)*32767);
+        }
+        for (let j=0; j<4; ++j) scale[j]=max(scale[j],abs(v[i+6+j]));
+      }
+      if (![...lo,...hi,...scale].every(Number.isFinite) || max(...hi)>170.66 || min(...lo)<-170.66) {
+        throw Error('Invalid geometry: '+this.name);
+      }
+      for (let i=6; i<size; i+=10) for (let j=0; j<4; ++j) {
+        vertices[i+j]=Math.round(v[i+j]*32767/scale[j]);
+      }
+      const faces=n<65536 ? new Uint16Array(this.f.subarray(0,count)) : this.f.slice(0,count);
+      return {name:this.name,vertices,faces,lo,hi,scale};
     }
   }
   function ellipsoid(mesh, center, radii, modify, n = 48, m = 30) {

@@ -176,30 +176,28 @@ const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll
 const cv=$('canvas'), statusBox=$('#loading'), rad=Math.PI/180,meta=[[[0,"face","Portrait",121750,685902,"map0.png",0.7,0,2]],[[1,"mantle","Right cerebral hemisphere",35250,211488,"",0.64,0,1],[1,"mantle","Left cerebral hemisphere",35250,211488,"",0.64,0,1],[1,"hind","Cerebellum and vermis",9930,59568,"",0.63,0,1],[1,"stem","Brainstem and spinal cord",3138,18816,"",0.63,0,1],[1,"hind","Cerebellar and cerebral peduncles",1404,7344,"",0.7,1,1],[1,"stem","Cranial nerves",8656,43344,"",0.7,1,1],[1,"stem","Cervical nerve roots",8064,39648,"",0.7,1,1]],[[2,"nasal","Right maxillary sinus",930,5568,"",0.47,0,1],[2,"nasal","Right sinus ostia",617,3642,"",0.47,0,1],[2,"nasal","Right ethmoid air cells",1136,6720,"",0.47,0,1],[2,"nasal","Right frontal sinus",302,1800,"",0.47,0,1],[2,"nasal","Right frontal recess",366,2184,"",0.47,0,1],[2,"nasal","Right sphenoid sinus",268,1596,"",0.47,0,1],[2,"nasal","Right nasal passage",1750,10488,"",0.47,0,1],[2,"nasal","Right nasal vestibule",660,3960,"",0.47,0,1],[2,"nasal","Right inferior turbinate",434,2592,"",0.47,0,1],[2,"nasal","Right middle turbinate",418,2496,"",0.47,0,1],[2,"nasal","Right superior turbinate",206,1224,"",0.47,0,1],[2,"ears","Right external ear canal",1180,7080,"",0.47,0,1],[2,"ears","Right eardrum",486,2904,"",0.47,0,1],[2,"ears","Right tympanic ring",624,3744,"",0.47,0,1],[2,"ears","Right middle ear",170,1008,"",0.47,0,1],[2,"ears","Right malleus",356,2112,"",0.47,0,1],[2,"ears","Right incus",397,2346,"",0.47,0,1],[2,"ears","Right stapes",278,1632,"",0.47,0,1],[2,"ears","Right vestibule",268,1596,"",0.47,0,1],[2,"ears","Right semicircular canals",1176,6984,"",0.47,0,1],[2,"ears","Right cochlea",1177,7038,"",0.47,0,1],[2,"ears","Right vestibulocochlear nerve",264,1560,"",0.47,0,1],[2,"ears","Right Eustachian tube",610,3648,"",0.47,0,1],[2,"ears","Right tubal elevation",346,2052,"",0.47,0,1],[2,"nasal","Left maxillary sinus",930,5568,"",0.47,0,1],[2,"nasal","Left sinus ostia",617,3642,"",0.47,0,1],[2,"nasal","Left ethmoid air cells",1136,6720,"",0.47,0,1],[2,"nasal","Left frontal sinus",302,1800,"",0.47,0,1],[2,"nasal","Left frontal recess",366,2184,"",0.47,0,1],[2,"nasal","Left sphenoid sinus",268,1596,"",0.47,0,1],[2,"nasal","Left nasal passage",1750,10488,"",0.47,0,1],[2,"nasal","Left nasal vestibule",660,3960,"",0.47,0,1],[2,"nasal","Left inferior turbinate",434,2592,"",0.47,0,1],[2,"nasal","Left middle turbinate",418,2496,"",0.47,0,1],[2,"nasal","Left superior turbinate",206,1224,"",0.47,0,1],[2,"ears","Left external ear canal",1180,7080,"",0.47,0,1],[2,"ears","Left eardrum",486,2904,"",0.47,0,1],[2,"ears","Left tympanic ring",624,3744,"",0.47,0,1],[2,"ears","Left middle ear",170,1008,"",0.47,0,1],[2,"ears","Left malleus",356,2112,"",0.47,0,1],[2,"ears","Left incus",397,2346,"",0.47,0,1],[2,"ears","Left stapes",278,1632,"",0.47,0,1],[2,"ears","Left vestibule",268,1596,"",0.47,0,1],[2,"ears","Left semicircular canals",1176,6984,"",0.47,0,1],[2,"ears","Left cochlea",1177,7038,"",0.47,0,1],[2,"ears","Left vestibulocochlear nerve",264,1560,"",0.47,0,1],[2,"ears","Left Eustachian tube",610,3648,"",0.47,0,1],[2,"ears","Left tubal elevation",346,2052,"",0.47,0,1],[2,"throat","Nasopharynx",842,5040,"",0.47,0,1],[2,"throat","Oropharynx",902,5400,"",0.47,0,1],[2,"throat","Palatine tonsils",446,2652,"",0.47,0,1],[2,"throat","Hypopharynx",446,2652,"",0.47,0,1],[2,"throat","Esophagus",574,3432,"",0.47,0,1],[2,"throat","Epiglottis",434,2592,"",0.47,0,1],[2,"throat","Larynx",439,2622,"",0.47,0,1],[2,"throat","Thyroid cartilage",488,2916,"",0.47,0,1],[2,"throat","Cricoid cartilage",209,1242,"",0.47,0,1],[2,"throat","Trachea",362,2160,"",0.47,0,1],[2,"throat","Tracheal cartilages",2020,12000,"",0.47,0,1]],[[3,"artery","Carotid and vertebral arteries",2938,15756,"",0.7,1,1],[3,"vein","Jugular veins and venous sinuses",3363,18048,"",0.7,1,1],[3,"artery","Cerebral arteries",13173,67968,"",0.7,1,1],[3,"vein","Cerebral veins",11322,57480,"",0.7,1,1],[3,"surfaceA","Facial and scalp vesselssurfaceA",6188,32976,"",0.7,1,1],[3,"surfaceV","Facial and scalp vesselssurfaceV",3328,17856,"",0.7,1,1]],[[4,"eye","Globes and irises",13392,78384,"",0.7,1,1],[4,"muscles","Eye muscles and tendons",5928,31488,"",0.7,1,1],[4,"nerve","Optic nerves and chiasm",2565,13776,"",0.7,1,1],[4,"eye","Scleral vessels",4104,19440,"",0.7,1,1],[4,"eye","Lacrimal glands and ducts",1636,8280,"",0.7,1,1]],[[5,"skull","Cranium and facial bones",40976,246000,"",0.7,0,1],[5,"teeth","Mandible",11556,69300,"",0.7,0,1],[5,"teeth","Lower permanent teeth",16156,96768,"",0.38,0,1],[5,"teeth","Upper permanent teeth",16156,96768,"",0.38,0,1],[5,"spine","Atlas \u00b7 C1",4056,24360,"",0.7,0,1],[5,"spine","Axis \u00b7 C2",4056,24360,"",0.7,0,1],[5,"spine","Cervical vertebrae \u00b7 C3\u2013C7",20279,121794,"",0.7,0,1],[5,"spine","Intervertebral discs",1870,9900,"",0.7,0,1],[5,"spine","Hyoid",1582,9480,"",0.7,0,1]],[[6,"myoface","Orbicularis oculi",7614,45684,"",0.61,1,1],[6,"myoface","Orbicularis oris",4224,25344,"",0.61,1,1],[6,"myoface","Frontalis",4836,28992,"",0.61,1,1],[6,"myoface","Occipitalis",2562,15348,"",0.61,1,1],[6,"myoface","Corrugator supercilii",672,4008,"",0.61,1,1],[6,"myoface","Procerus",480,2868,"",0.61,1,1],[6,"myoface","Nasalis",1260,7536,"",0.61,1,1],[6,"myoface","Alar nasalis",462,2748,"",0.61,1,1],[6,"myoface","Depressor septi nasi",630,3756,"",0.61,1,1],[6,"myoface","Levator labii superioris alaeque nasi",836,4992,"",0.61,1,1],[6,"myoface","Levator labii superioris",864,5160,"",0.61,1,1],[6,"myoface","Levator anguli oris",624,3720,"",0.61,1,1],[6,"myoface","Zygomaticus minor",800,4776,"",0.61,1,1],[6,"myoface","Zygomaticus major",1386,8292,"",0.61,1,1],[6,"myoface","Risorius",672,4008,"",0.61,1,1],[6,"myoface","Depressor anguli oris",1080,6456,"",0.61,1,1],[6,"myoface","Depressor labii inferioris",832,4968,"",0.61,1,1],[6,"myoface","Mentalis",720,4296,"",0.61,1,1],[6,"myoface","Buccinator",2128,12744,"",0.61,1,1],[6,"myoface","Auricularis superior",480,2856,"",0.61,1,1],[6,"myoface","Auricularis posterior",484,2880,"",0.61,1,1],[6,"myojaw","Temporalis",9102,54588,"",0.61,1,1],[6,"myojaw","Masseter",4032,24168,"",0.61,1,1],[6,"myojaw","Lateral pterygoid",1224,7320,"",0.61,1,1],[6,"myojaw","Medial pterygoid",1720,10296,"",0.61,1,1],[6,"myoneck","Mylohyoid",1290,7716,"",0.61,1,1],[6,"myoneck","Geniohyoid",588,3504,"",0.61,1,1],[6,"myoneck","Digastric",1918,11460,"",0.61,1,1],[6,"myoneck","Stylohyoid",608,3624,"",0.61,1,1],[6,"myoneck","Sternohyoid",1320,7896,"",0.61,1,1],[6,"myoneck","Omohyoid",792,4728,"",0.61,1,1],[6,"myoneck","Longus colli",1000,5976,"",0.61,1,1],[6,"myoneck","Scalenes",1800,10776,"",0.61,1,1],[6,"myoneck","Levator scapulae",896,5352,"",0.61,1,1],[6,"myoneck","Splenius capitis",2538,15204,"",0.61,1,1],[6,"myoneck","Trapezius",2632,15768,"",0.61,1,1],[6,"myoneck","Sternocleidomastoid",4716,28248,"",0.61,1,1],[6,"myoneck","Platysma",1768,10596,"",0.61,1,1],[6,"tongue","Tongue",20429,119814,"",0.43,0,1],[6,"tongue","Genioglossus",3848,23064,"",0.56,0,1],[6,"tongue","Hyoglossus",1876,11232,"",0.56,0,1],[6,"tongue","Styloglossus",2020,12096,"",0.56,0,1],[6,"tongue","Palatoglossus",1148,6864,"",0.56,0,1]]];
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,t)=>a+(b-a)*t;
 function smooth(a,b,v){let x=clamp((v-a)/(b-a));return x*x*(3-2*x)}
+const detail=globalThis[Symbol.for('cranial.study')];
 const VERT=`#version 300 es
 precision highp float;
 precision highp int;
 layout(location=0) in vec3 aPosition;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec2 aUV;
-layout(location=3) in vec4 aColor;
 layout(location=7) in vec4 aSky;
 out vec4 vSky;
 uniform mat3 uRot;
 uniform vec3 uPivot;
-uniform vec2 uScale,uShift,uAct,uLook;
-uniform int uPart,uPass;
+uniform vec2 uScale,uShift,uAct;
 uniform float uDist,uBrow;
 out vec3 vNormal,vView;
 out vec2 vUV;
-out vec4 vColor;
 out vec3 vOriginal;
 float falloff(float a){return exp(-a*a);}
 void main(){
  vec3 h=aPosition/220.;
  vOriginal=h;
  vec3 no=aNormal;
- if(uPass==0){
+ {
    // All deformations are continuous across the closed lip seam.
    vec3 q=h/.706;
    float x=abs(q.x);
@@ -221,14 +219,6 @@ void main(){
    h.y+=.706*smile*(lip*2.75+cheek*1.22+.91*front*eyeWidth*falloff((q.y+6.)/4.5));
    h.x+=.706*side*smile*(1.76*lip+.43*cheek);
    h.z+=.706*smile*(1.07*cheek-.8*lip);
- }else if(uPart==11||uPart==12){
-    float side=sign(h.x);
-    vec3 pole=vec3(side*25.454-.12,-.91,61.21+.39*side);
-    vec2 ang=uLook*vec2(.082,.060);
-    float a=ang.x,b=ang.y;
-    mat3 ry=mat3(cos(a),0.,-sin(a),0.,1.,0.,sin(a),0.,cos(a));
-    mat3 rx=mat3(1.,0.,0.,0.,cos(b),-sin(b),0.,sin(b),cos(b));
-    no=rx*ry*no;h=pole+rx*ry*(h-pole);
  }
  vec3 p=uRot*(h*.001-uPivot);
  float d=uDist-p.z;
@@ -236,25 +226,19 @@ void main(){
  // Directions blocked by the sculpt, rotated into the lighting frame.
  vSky=vec4(uRot*((aSky.xyz-128.)/150.),aSky.a/180.);
  vNormal=uRot*no;vView=vec3(-p.xy,d);vUV=aUV;
- vColor=vec4(pow(aColor.rgb,vec3(2.2)),1.);
 }
 `,FRAG=`#version 300 es
 precision highp float;
 precision highp int;
 in vec3 vNormal, vView;
 in vec2 vUV;
-in vec4 vColor;
 in vec3 vOriginal;
 in vec4 vSky;
-uniform vec2 uAct;
-uniform int uPass;
-uniform vec2 uLook;
-
-uniform bool uTex, uPortrait;
-uniform int uPart;
-uniform vec4 uBase;
-uniform float uRough, uCutoff;
+uniform vec2 uAct,uLook;
+uniform bool uPortrait;
 uniform sampler2D uMap,uEye;
+uniform highp sampler3D uField;
+uniform float uTime;
 vec3 projectEye(vec2 p){
  return textureLod(uEye,(vec2(p.x+67.5,30.-p.y)*16.+.5)/vec2(2160.,960.),0.).rgb;
 }
@@ -269,43 +253,10 @@ uniform vec3 uPivot;
 uniform float uDist;
 float bell(float t){return exp(-t*t);}
 float oval(vec2 xy,vec2 ctr,vec2 spread){vec2 t=(xy-ctr)/spread;return exp(-dot(t,t));}
+${detail.gaze}
+${detail.eyeSource}
 void main(){
-  vec4 base=vColor*uBase;
   float fadeNeck=smoothstep(-141.,-98.,vOriginal.y);
-  if(uPass>0){
-    float farSide=1.;
-    if((uPass==3||uPass==6) && (uPart==16||uPart==18)){
-      vec3 dir=transpose(uRot)*vec3(0.,0.,1.);
-      float dep=dot(dir,vec3(vOriginal.x,0.,vOriginal.z+6.));
-      farSide=mix(smoothstep(-51.,-32.,dep),1.,smoothstep(.79,.87,abs(dir.y)));
-      if(farSide<.01)discard;
-    }
-    vec3 n=normalize(vNormal);
-    vec3 v=normalize(vView);
-    if(dot(n,v)<0.) n=-n;
-    vec3 k=normalize(vec3(-.45,.75,.83)), l=normalize(vec3(.81,.21,.38));
-    float edge=pow(max(0.,1.-dot(v,n)),2.5);
-    float value=.44+.56*max(0.,dot(n,k))+.18*max(0.,dot(n,l))+.10*n.y;
-    if(uPass==1 || uPass==2){
-      float gray=.68*value+.26*dot(base.rgb,vec3(.27,.59,.14))-.15*edge;
-      if(uPass==1)frag=vec4(gray,fadeNeck,0.,0.);
-      else frag=vec4(0.,0.,gray,fadeNeck);
-      return;
-    }
-    vec3 tint=vec3(.078,-.006,-.036)*(1.-max(0.,dot(n,k)));
-    float spec=.087*power(n,normalize(k+v),36.)+.035*power(n,normalize(l+v),62.);
-    vec3 surf=base.rgb*(vec3(value)+tint)+vec3(spec)+vec3(.085,.098,.122)*edge;
-    if(uPart==11){
-      surf+=vec3(.84,.84,.76)*power(n,normalize(k+v),376.)+.072*power(n,normalize(l+v),138.);
-    }
-    vec3 color=srgb(surf);
-    if(uPass==4||uPass==5){
-       float c=dot(color,vec3(.26,.56,.18));
-       color=vec3(.27+.69*c);
-       if(uPass==5)farSide=.71;
-    }
-    frag=vec4(color,fadeNeck*farSide);return;
-  }
   // Portrait is the supplied mesh and its original 4K texture. A local
   // projection of the same mesh keeps eyelids continuous across UV seams.
   vec3 q=vOriginal/.706;
@@ -338,23 +289,40 @@ void main(){
     float lower=mix(bot,meet,blink);
     float y=q.y;
     float mask=corner*smoothstep(bot-.52,bot+.52,y)*(1.-smoothstep(top-.38,top+.51,y));
-    vec2 gaze=uLook*vec2(1.37,.76);
-    vec2 pivot=vec2(r?35.0:-36.55,0.);
-    vec2 delta=q.xy-pivot-gaze;
-    float center=1.-smoothstep(7.,12.,abs(delta.x));
-    vec2 point=q.xy-gaze*center*mask;
-    point.y=clamp(point.y,bot-.23,top+.12);
-    vec3 globe=projectEye(point);
-    // Both pupils retain the natural scanned iris and catch the same window.
-    iris=1.-smoothstep(5.9,7.4,length(delta*vec2(.96,1.18)));
-    globe*=mix(vec3(1.18,1.17,1.21),vec3(1.14,1.19,1.24),iris);
-    globe=mix(globe,vec3(.009,.007,.006),.46*(1.-smoothstep(.85,1.54,length(delta))));
+    // Follow the same optical axis and cornea as the globe underneath. This
+    // prevents a second pupil from appearing as the reveal fades in.
+    float side=r?1.:-1.;
+    vec3 pole=vec3(side*25.454-.12,-.91,61.21+.39*side);
+    mat3 eyeRot=uRot*gaze(uLook);
+    vec3 toViewer=transpose(eyeRot)*v;
+    vec3 fromPole=vec3(-vView.xy,uDist-vView.z)*1000.+uRot*(1000.*uPivot-pole);
+    vec3 oc=transpose(eyeRot)*fromPole-vec3(0.,0.,4.04);
+    float along=dot(oc,toViewer);
+    float disc=6.72*6.72-dot(oc,oc)+along*along;
+    vec3 cap=oc+toViewer*(sqrt(max(0.,disc))-along);
+    vec3 cornea=cap+vec3(0.,0.,4.04);
+    float radius=length(cornea.xy);
+    vec3 normal=normalize(cap);
+    vec3 ray=refract(-toViewer,normal,1./1.376);
+    float cup=7.98+.22*bell((radius-2.79)/1.65);
+    vec2 stroma=cornea.xy+ray.xy*(cup-cornea.z)/min(-.21,ray.z);
+    iris=irisCoverage(radius)*smoothstep(7.7,8.41,cornea.z)*smoothstep(0.,.27,disc);
+    vec3 pigment=irisPigment(stroma,radius,side);
+    // Retain the scan's tear ducts, small vessels and eyelid shadows, not its
+    // baked iris hue. Keep the off-white sclera shaded under the upper lid.
+    vec3 scan=projectEye(vec2(q.x,clamp(y,bot-.23,top+.12)));
+    float oldIris=1.-smoothstep(6.3,8.1,length((q.xy-vec2(r?35.:-36.55,0.))*vec2(.96,1.18)));
+    vec3 white=pow(SCLERA_WHITE,vec3(2.2));
+    float shade=mix(clamp(.22+dot(scan,vec3(.235,.626,.139)),.33,.88),.64,oldIris);
+    vec3 sclera=mix(scan,white*shade,.48+.52*oldIris);
+    vec3 globe=mix(sclera,pow(pigment,vec3(2.2)),iris);
     float visible=smoothstep(lower-.14,lower+.28,y)*(1.-smoothstep(upper-.29,upper+.15,y));
     visible*=1.-smoothstep(.93,.998,blink);
     eyeMask=mask*visible;
     color=mix(color,globe,eyeMask);
-    vec2 lightSpot=delta+vec2(.92,-.62)-uRot[2].xy*1.45;
-    sparkle=(.78*bell(length(lightSpot*vec2(1.32,1.84)))+.085*bell(length((lightSpot+vec2(2.,-.86))*vec2(1.3,2.5))))*eyeMask;
+    vec3 reflection=reflect(-v,eyeRot*normal);
+    sparkle=(.84*bell(length(reflection-normalize(vec3(-.46,.54,.748)))*7.5)
+           +.115*bell(length(reflection-normalize(vec3(.79,.29,.606)))*12.))*eyeMask*iris;
     // Move real lid detail over the cornea from the upper and lower creases.
     float hh=y-upper;
     float topSkin=smoothstep(-.27,.21,hh);
