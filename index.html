@@ -52,8 +52,12 @@ nav.plate{border-radius:27px;gap:2px;padding:5px}
 nav button{width:68px;height:clamp(47px,7.65vh,60px);font-size:11.5px;border-radius:21px;flex-direction:column;gap:3px;padding:2px 0}
 nav button svg{width:23px;height:23px;stroke-width:1.45}
 nav button[aria-pressed=true] svg{color:#d6f9ef}
-#mix{position:absolute;top:calc(var(--t) + 62px);left:var(--l);display:flex;align-items:center;gap:10px;color:#254242;font-size:12px;font-weight:600;padding:8px 15px;background:#fffffff0;border-radius:25px;box-shadow:0 1px 10px #1e282411}
-#mix input{accent-color:#27504c;width:122px;margin:0;cursor:pointer}
+#bottomTools{position:absolute;bottom:var(--b);left:var(--l);display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:calc(100vw - var(--l) - var(--r) - 62px);pointer-events:none}
+#bottomTools>*{max-width:100%;pointer-events:auto}
+#mix{width:316px;gap:10px;padding:4px 14px;font-size:12px;font-weight:600;white-space:nowrap}
+#mix input{accent-color:#27504c;flex:1;min-width:0;height:34px;margin:0;cursor:pointer;touch-action:pan-y}
+#mix output{width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:420px){#mix{padding:3px 11px;gap:7px;font-size:11px}}
 #loading{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;gap:13px;flex-direction:column;color:#244043;font-size:15px;background:radial-gradient(ellipse at center,#fffef7,#e3e9e8);text-align:center;padding:32px;z-index:8}
 #loading:before{content:"";width:34px;height:34px;border:2px solid #24615425;border-top-color:#246154;border-radius:100%;animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .ready #loading,[hidden],#mix[hidden]{display:none}
@@ -71,7 +75,7 @@ body[data-mode="0"] #tag,body[data-mode="0"] #zoneWrap,body:not([data-mode="0"])
 #structure svg{width:15px;height:15px;stroke-width:2}
 header{z-index:5}
 #loading{z-index:6}
-#activity{position:absolute;bottom:var(--b);left:var(--l);max-width:calc(100vw - var(--l) - var(--r) - 62px);font-size:12px;flex-wrap:wrap;justify-content:center}
+#activity{font-size:12px;flex-wrap:wrap;justify-content:center}
 #loading[role=alert]:before{display:none}
 #activity button{font-size:12px;min-height:34px;padding:0 12px}
 #activity svg{width:18px;height:18px}
@@ -203,38 +207,42 @@ header{z-index:5}
 <button data-layer="5"><svg viewBox="0 0 28 28"><path d="M14 2.8C4 2.8 2 10 4 16q1 2 4 3l1 5h10l1-5q3-1 4-3c2-6 0-13.2-10-13.2ZM12 21v3m4-3v3m-3-6 1-2 1 2"/><circle cx="9.5" cy="13" r="2.5"/><circle cx="18.5" cy="13" r="2.5"/></svg>Bones</button>
 <button data-layer="6"><svg viewBox="0 0 28 28"><path d="M6 22Q2 18 7 11l4-7 4 1 1 4-3 1-1.4-1.5L10 15q4-3 7.25-.25Q22 10 25 16q1.5 5-7 7.4-6.8 2-12-1.4Z"/><path d="m10 15-1 2m8.4-2.3 1 1.5M11 21q3 1 6-1"/></svg>Muscles</button>
 </nav>
-<!-- Reveal setting for Portrait. Edit value below to set the maximum percentage at close range.
-     Remove hidden from the label to restore the live slider for any view. -->
-<label id="mix" hidden>Reveal<input type="range" aria-label="Reveal internal anatomy" id="exposure" min="0" max="100" value="50"></label>
 <dialog id="infoBox">
 <h2>Exploring the portrait</h2>
 <p>Use the moon or sun to switch between torchlight and daylight. Pause holds the light still. This browser remembers your choice.</p>
 <p>Tap any combination of layers on the right. Tap a layer again to hide it. Your view stays in place, even when you turn off the last layer.</p>
-<p>In dark mode, the skull button toggles <b>Realistic anatomy</b>. It starts on. Zooming magnifies the surface without seeing through it. Try <b>Neuro</b> with <b>Bones</b>, then hide Bones to expose the brain.</p>
-<p>Tap <b>Portrait</b> to clear all layers and reset the view. Turn off Realistic anatomy or switch to daylight to reveal all six systems gradually as you zoom in.</p>
+<p>With anatomy selected, tap <b>Portrait</b> to show or hide the original scan over it. <b>Portrait opacity</b> starts at 65%. Slide left to expose the anatomy or right to cover it. Only the scan changes.</p>
+<p>In dark mode, the skull button toggles <b>Realistic anatomy</b>. It starts on. Try <b>Neuro</b> with <b>Bones</b>, then hide Bones to expose the brain. With Portrait alone, tap Portrait to recenter. Outside Realistic anatomy, zooming into the starting view gradually reveals all six systems.</p>
 <p>Drag to rotate. Pinch or scroll to zoom. Pan with two fingers or Shift and drag. Open <b>All</b> to focus on a structure, or turn on <b>Labels</b> and select a landmark to zoom in.</p>
 <p>Choose <b>Auto</b> for natural movement or select a gesture to hold it. Pause freezes the pose, eye movement, neural signals and blood flow.</p>
-<p><b>Signals</b> in Neuro and <b>Flow</b> in Vessels start off in Realistic anatomy. In <b>Vessels</b>, open <b>All</b> to isolate arteries or veins. Brighter red arterial pulses travel toward the head; darker red venous pulses return toward the heart.</p>
+<p><b>Flow</b> starts on. In <b>Vessels</b>, choose <b>All → Vessel ends</b> to inspect the drops at the base of the neck. Arterial pulses travel toward the head; venous flow returns toward the heart. <b>Signals</b> in Neuro start off in Realistic anatomy.</p>
 <p>In <b>Muscles</b>, the thin sheet over one side of the neck (the platysma) is cut away to show deeper structures. Select <b>Tongue</b> for a closer view of its attachments.</p>
 <p>Portrait uses Jordan’s original scan. Vision uses the same irises, with the portions hidden by the eyelids filled from each eye’s visible texture. Internal anatomy, neural signals and blood flow are illustrations.</p>
 <button type="button" id="source">Download original USDZ (44 MB)</button>
 <button id="done">Done</button>
 </dialog>
-<div id="activity" hidden class="plate">
-  <button id="signals" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Signals</button>
-  <button id="flow" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg>Flow</button>
-  <div id="flowKey" hidden><span title="To the head" aria-label="Arteries to the head">↑ Arteries</span><span title="To the heart" aria-label="Veins to the heart">↓ Veins</span></div>
+<div id="bottomTools">
+  <div id="activity" hidden class="plate">
+    <button id="signals" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Signals</button>
+    <button id="flow" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg>Flow</button>
+    <div id="flowKey" hidden><span title="To the head" aria-label="Arteries to the head">↑ Arteries</span><span title="To the heart" aria-label="Veins to the heart">↓ Veins</span></div>
+  </div>
+  <div id="mix" class="plate">
+    <label for="portraitOpacity">Portrait opacity</label>
+    <input id="portraitOpacity" type="range" min="0" max="100" step="1" value="65" aria-valuetext="65%">
+    <output id="opacityValue" for="portraitOpacity">65%</output>
+  </div>
 </div>
 <div id="loading" role="status">Preparing the portrait…</div>
 <script>globalThis[Symbol.for('cranial.study')]={generators:[]};</script>
 <script src="anatomy/geometry.js"></script>
 <script src="anatomy/tissue.js"></script>
 <script src="anatomy/cortex.js"></script>
-<script src="anatomy/vessels.js"></script>
+<script src="anatomy/vessels.js?v=specimen2"></script>
 <script src="anatomy/orbits.js?v=jdog1"></script>
-<script src="anatomy/materials.js?v=specimen1"></script>
-<script src="anatomy/lighting.js?v=specimen1"></script>
-<script src="anatomy/study.js?v=specimen1"></script>
+<script src="anatomy/materials.js?v=specimen2"></script>
+<script src="anatomy/lighting.js?v=specimen2"></script>
+<script src="anatomy/study.js?v=specimen2"></script>
 <script src="anatomy/scan.js"></script>
 <script>
 'use strict';
@@ -322,7 +330,6 @@ in vec2 vUV;
 in vec3 vOriginal;
 in vec4 vSky;
 uniform vec2 uAct;
-uniform bool uPortrait;
 uniform vec4 uTorch;
 uniform highp sampler2D uMap,uEye;
 uniform mat3 uRot;
@@ -461,7 +468,7 @@ void main(){
     result+=vec3(.295,.092,.03)*color*flicker*bounce*(1.-.8*shade);
     vec3 rgb=srgb(max(vec3(0.),result-.0014));
     fadeNeck*=smoothstep(-202.,-158.,q.y);
-    frag=uPortrait?vec4(rgb*fadeNeck,fadeNeck):vec4(rgb,eyeMask>.5?.11:.16+.84*fadeNeck);
+    frag=vec4(rgb*fadeNeck,fadeNeck);
     return;
   }
   float left=dot(d,key),right=dot(d,fill);
@@ -493,14 +500,14 @@ void main(){
   vec3 excess=max(result-.85,vec3(0.));
   result=min(result,.85)+.15*excess/(.15+excess);
   vec3 rgb=srgb(result);
-  frag=uPortrait?vec4(rgb*fadeNeck,fadeNeck):vec4(rgb,eyeMask>.5?.11:.16+.84*fadeNeck);
+  frag=vec4(rgb*fadeNeck,fadeNeck);
 }
 `,POST=`#version 300 es
 precision highp float;
 in vec2 uv;
 uniform sampler2D uHead,uOther;
 uniform vec2 uPixel;
-uniform float uReveal;
+uniform float uReveal,uPortraitOpacity;
 uniform bool uDark;
 out vec4 frag;
 void main(){
@@ -518,7 +525,7 @@ void main(){
  float edge=smoothstep(.014,.108,abs(rgb.g-soft.g));
  // Keep real skin and stubble texture while softening the silhouette.
  if(uDark)rgb+=.42*clamp(rgb-soft,vec3(-.042),vec3(.042))*(1.-edge)*face.a;
- rgb=mix(rgb,soft,(uDark?.19:.66)*edge);
+ rgb=mix(bg,mix(rgb,soft,(uDark?.19:.66)*edge),uPortraitOpacity);
  if(uReveal>0.){
    // The detailed renderer has already applied coverage, light and shadows.
    vec4 anatomy=texture(uOther,uv);
@@ -634,15 +641,14 @@ async function start(){
      }
    }
  })();
- const exposure=$('#exposure');
- // The hidden control remains editable and independent for every system.
- const levels=[Number(exposure.defaultValue),80,80,86,80,80,80];
+ const portraitSlider=$('#portraitOpacity'),opacityValue=$('#opacityValue');
  const reduced=matchMedia('(prefers-reduced-motion:reduce)');
- // The set controls visibility. A single structure can have focus within it.
+ // Only the internal systems belong in the depth-tested set. The scan has
+ // independent visibility and opacity, even when a structure has focus.
  const layers=new Set();
  let motion=!reduced.matches,labels=false,layer=0,zone=0,selection='';
  const sway=[0,0,0,0];
- let portraitMode=true,holdSway=false;
+ let portraitOn=true,portraitMode=true,holdSway=false;
  let width,height,cx,cy,fitW,fitH,dpr;
  let a=-5*rad,b=-1.4*rad,zoom=1,panX=0,panY=0,pivot=[2,-15,0],transition=null;
  let selectedPin='',pinPoint=null,pinsKey='',cacheKey='',clock=0,last=0,frame=0,fence=null;
@@ -652,7 +658,7 @@ async function start(){
  [['Portrait','',-5,-1.4,1,2,-15,0]],
  [['All','',-57,7,1.16,0,2,-6],['Brain','mantle hind',-66,15,1.29,0,25,-10],['Brainstem','stem hind',-65,-3,1.42,0,-32,-3],['Supply','artery vein',-40,-3,1.18,0,3,-10]],
  [['All','',-15,3,1.20,0,-41,14],['Sinuses','nasal',-28,1,2.15,0,-14,53],['Ears & tubes','ears',-35,8,1.23,0,-24,9],['Throat','throat',-70,1,1.97,0,-71,12]],
- [['All','',-34,1,1.1,0,-14,0],['Arteries','artery surfaceA',-30,-6,1.15,0,-12,0],['Veins','vein surfaceV',-58,10,1.16,0,-11,0]],
+ [['All','',-34,1,1.1,0,-14,0],['Arteries','artery surfaceA',-30,-6,1.15,0,-12,0],['Veins','vein surfaceV',-58,10,1.16,0,-11,0],['Vessel ends','artery vein',-19,-12,2.1,0,-141,-6]],
  [['All','',-28,19,1.78,0,0,60],['Eyes','eye',-8,1,1.89,0,0,62],['Muscles','muscles',-42,12,1.99,0,0,59],['Optic nerves','nerve',-12,46,2.33,0,0,37]],
  [['All','',-24,1,1.1,0,-13,-6],['Skull','skull',-38,2,1.29,0,8,-2],['Jaw','teeth',-36,5,1.76,0,-52,40],['Neck','spine',-56,3,2.14,0,-84,-17]],
  [['All','',-19,1,1.1,0,-12,1],['Face','myoface',-21,0,1.42,0,-22,60],['Jaw','myojaw',-62,7,1.50,12,-17,8],['Tongue','tongue',-42,29,2.54,0,-59,32],['Neck','myoneck',-44,1,1.63,0,-81,-1]]
@@ -667,9 +673,8 @@ async function start(){
     gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
  }
  const activity=$('#activity'),torch=[-149,-51,164];
- // Keep illustration overlays opt-in on the specimen without changing the
- // user's Signals/Flow choices in the original views.
- const overlayEffects={signals:true,flow:true},specimenEffects={signals:false,flow:false};
+ // Circulation starts with Vessels; neural flashes remain opt-in on the specimen.
+ const overlayEffects={signals:true,flow:true},specimenEffects={signals:false,flow:true};
  const activeEffects=()=>realisticMode()?specimenEffects:overlayEffects;
  const study=detail.open({gl,cv,dist,fit,link,quad,camera,activeTex,createTexture,clear,msaa,portrait,selected,other,input,eye,torch});
  const titles=$$('[data-layer]').map(button=>button.textContent.trim());
@@ -732,8 +737,9 @@ async function start(){
      if(f>=1)transition=null
    }
    const realistic=realisticMode(),effects=activeEffects();
-   // The specimen has no zoom reveal or crossfade, even during a focus move.
-   const reveal=!realistic&&portraitMode&&!transition?exposure.valueAsNumber*.01*smooth(1.16,2.60,zoom):0;
+   const portraitOpacity=portraitOn?portraitSlider.valueAsNumber*.01:0;
+   // Keep the original automatic illustration reveal independent of skin opacity.
+   const reveal=!realistic&&portraitMode&&!transition?.5*smooth(1.16,2.60,zoom):0;
    const useCompact=slowOverlay&&!realistic&&(reveal>0||layers.size>1);
    if(compact!==useCompact){
      compact=useCompact;
@@ -784,17 +790,19 @@ async function start(){
    const swayX=sin(1.27*t+.56*sin(2.1*t)),swayY=sin(2.34*t+.35*sin(4.23*t));
    const pulse=1+.048*sin(t*3.11)+.028*sin(t*7.43+swayX)+.017*sin(t*13.9+swayY);
    const key=layer?[selection,dark,realistic,px,shift,rot,pivot,cv.width,cv.height].join('|'):'';
-   // There is no ghost portrait behind the opaque systems.
-   if(!layer||(!realistic&&key!==cacheKey)){
+   // Resolve the actual scan once from the same camera as the anatomy.
+   // A stationary neutral expression keeps it registered while studying layers;
+   // changing just the opacity reuses both rendered surfaces.
+   if(!layer||(portraitOpacity>0&&key!==cacheKey)){
      cacheKey=key;
      gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
      camera(surf,rot,px,shift,pivot);gl.uniform1i(surf.Map,0);
-     gl.uniform2f(surf.Act,blink,smile*awake);gl.uniform2fv(surf.Look,look);
-     gl.uniform1f(surf.Brow,arch*awake);
-     gl.uniform4f(surf.Torch,torch[0]+9*swayX,torch[1]+11*swayY,torch[2]+5*sin(1.6*t),dark?pulse:0);
+     gl.uniform2f(surf.Act,layer?0:blink,layer?0:smile);gl.uniform2fv(surf.Look,layer?[0,0]:look);
+     gl.uniform1f(surf.Brow,layer?0:arch);
+     if(layer)gl.uniform4f(surf.Torch,...torch,dark?1:0);
+     else gl.uniform4f(surf.Torch,torch[0]+9*swayX,torch[1]+11*swayY,torch[2]+5*sin(1.6*t),dark?pulse:0);
      activeTex(1,eye);gl.uniform1i(surf.Eye,1);
-     gl.uniform1i(surf.Portrait,layer===0?1:0);
-     const multisample=!layer&&msaa?.ready;
+     const multisample=msaa?.ready;
      clear(multisample?msaa:portrait);
      gl.enable(gl.CULL_FACE);
      for(const p of head){
@@ -803,12 +811,9 @@ async function start(){
      }
      if(multisample)msaa.finish(cv.width,cv.height);
    }
-   const level=exposure.valueAsNumber*.01,ratio=zoom/(layers.size>1&&!zone?1:slides[layer][zone][4]);
-   const labelReveal=realistic?fade:fade*clamp(level/.8);
-   const view={key,selection,layers,layer,zone,dark,realistic,pulse,tags:slides[layer][zone][1],rot,px,shift,pivot,look,
+   const view={key,selection,layers,layer,zone,dark,realistic,portraitOpacity,pulse,tags:slides[layer][zone][1],rot,px,shift,pivot,look,
      time:t,ppm:px*dpr/(dist*1000),signals:effects.signals,
-     flow:(!layer||layers.has(3)||(layer===1&&zone===3))&&effects.flow,reveal:labelReveal,
-     context:realistic?0:(zone?.103:.206)*(1-smooth(1.04,2.44,ratio))};
+     flow:(!layer||layers.has(3)||(layer===1&&zone===3))&&effects.flow,reveal:fade};
    let animated=true;
    if(layer){
      animated=study.draw(view);
@@ -818,12 +823,12 @@ async function start(){
      gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(final.pr);
      activeTex(0,portrait.color);gl.uniform1i(final.Head,0);
      activeTex(1,other.color);gl.uniform1i(final.Other,1);
-     gl.uniform1i(final.Dark,dark?1:0);
+     gl.uniform1i(final.Dark,dark?1:0);gl.uniform1f(final.PortraitOpacity,portraitOpacity);
      gl.uniform1f(final.Reveal,reveal);gl.uniform2f(final.Pixel,1/cv.width,1/cv.height);
      gl.drawArrays(gl.TRIANGLES,0,3);
    }
-   $('#pins').hidden=!labels||!layer||labelReveal<.10;
-   if(labels&&layer&&labelReveal>=.10&&pinsKey!==key){
+   $('#pins').hidden=!labels||!layer||fade<.10;
+   if(labels&&layer&&fade>=.10&&pinsKey!==key){
      landmarks(rot,px,shift);pinsKey=key;
    }
    if(!document.body.classList.contains('ready'))document.body.classList.add('ready');
@@ -851,7 +856,9 @@ async function start(){
    const wide=width>950||width>height*1.32;
    const left=wide?0:5, right=wide?width:rail.left-5;
    const y0=height<=555?0:head.bottom+7;
-   const y1=height<=555?height:height-Math.max(9,head.top*.62);
+   // Leave room below the neck for the outlets and, on narrow screens,
+   // both control rows. Toggling Portrait must not change the camera fit.
+   const y1=height-(width<900?Math.min(112,height*.21):Math.min(56,height*.05));
    cx=(left+right)*.5;cy=(y0+y1)*.5;
    fitW=right-left;fitH=(y1-y0)*.965;
    request()
@@ -878,15 +885,21 @@ async function start(){
    transition={t:performance.now(),a,b,da:Math.atan2(Math.sin(d),Math.cos(d)),db:elev*rad-b,q:zoom,zoom:mag,piv:pivot.slice(),focus:layer?fit(x,y,z):[x,y,z],px:panX,py:panY};
    request()
  }
+ function syncOpacity(){
+   const percent=portraitSlider.value+'%';
+   opacityValue.value=percent;
+   portraitSlider.setAttribute('aria-valuetext',percent);
+ }
  function syncLayers(){
    const ids=[...layers].sort();
    selection=ids.length?ids.join(',')+'|'+layer+':'+zone:'';
    closeMenu();pinsKey='';document.body.dataset.mode=layer;
-   exposure.value=levels[layer];
-   syncEffects();
+   $('#mix').hidden=!portraitOn;
+   syncOpacity();syncEffects();
    $('#pins').hidden=true;
    $$('[data-layer]').forEach((button,id)=>{
-     button.setAttribute('aria-pressed',String(id?layers.has(id):!layers.size));
+     button.setAttribute('aria-pressed',String(id?layers.has(id):portraitOn));
+     if(!id)button.title=layer?'Toggle portrait over anatomy':'Recenter portrait';
    });
    const menu=$('#zones');
    menu.replaceChildren();
@@ -897,7 +910,7 @@ async function start(){
    function addChoice(id,j){
      const button=document.createElement('button');
      button.textContent=slides[id][j][0];
-     if(id===3&&j)button.dataset.flow=j===1?'artery':'vein';
+     if(id===3&&(j===1||j===2))button.dataset.flow=j===1?'artery':'vein';
      button.setAttribute('aria-pressed',String(layer===id&&zone===j));
      button.onclick=()=>focusStructure(id,j);
      menu.appendChild(button);
@@ -916,17 +929,24 @@ async function start(){
    }
  }
  function toggleLayer(id){
+   // Toggling the scan never interrupts a camera move or clears the study.
+   if(!id&&layers.size){
+     portraitOn=!portraitOn;
+     syncLayers();request();return;
+   }
    transition=null;
-   // Clearing the last toggle leaves a plain face at the current zoom.
-   // Only an explicit Portrait reset re-enables the six-system zoom reveal.
    portraitMode=id===0;
    holdSway=!portraitMode;
    if(id&&!layers.size)layerAt=performance.now();
-   if(!id)layers.clear();
-   else if(!layers.delete(id))layers.add(id);
+   if(id&&!layers.delete(id))layers.add(id);
    if(!layers.has(layer)||(layer===1&&zone===3&&layers.has(3))){
      layer=layers.values().next().value||0;
      zone=0;selectedPin='';
+   }
+   // Return to a visible scan rather than an empty canvas after the last layer.
+   if(!layers.size){
+     portraitOn=true;
+     if(!portraitSlider.valueAsNumber)portraitSlider.value=portraitSlider.defaultValue;
    }
    syncLayers();
    if(!id)go(...slides[0][0].slice(2));
@@ -972,12 +992,12 @@ async function start(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
  $('#tag').onclick=()=>{labels=!labels;pinsKey='';$('#tag').setAttribute('aria-pressed',String(labels));$('#pins').hidden=!labels;document.body.classList.toggle('labeled',labels);request()};
  $('#info').onclick=()=>$('#infoBox').showModal();$('#done').onclick=()=>$('#infoBox').close();
- exposure.oninput=()=>{levels[layer]=exposure.valueAsNumber;request()};
+ portraitSlider.oninput=()=>{syncOpacity();request()};
  $$('[data-layer]').forEach((el,k)=>{
-   el.setAttribute('aria-pressed',String(k===0));
-   el.title=k?'Toggle '+titles[k]:'Clear layers and reset view';
+   if(k)el.title='Toggle '+titles[k];
    el.onclick=()=>toggleLayer(k);
  });
+ syncLayers();
  function pan(x,y){panX=clamp(panX+x,-fitW*zoom*.78,fitW*zoom*.78);panY=clamp(panY+y,-fitH*zoom*.84,fitH*zoom*.84);request()}
  function orbit(dx,dy){
     transition=null;a+=dx;b=clamp(b+dy,-Math.PI/2,Math.PI/2);request()
@@ -1091,7 +1111,7 @@ async function start(){
    }
    const rail=$('nav').getBoundingClientRect(),header=$('header').getBoundingClientRect();
    const pads=width<600?8:20,top=header.bottom+8;
-   const bottom=activity.hidden?height-Math.max(10,header.top):activity.getBoundingClientRect().top-6;
+   const bottom=$('#bottomTools').getBoundingClientRect().top-6;
    const left=pads,right=rail.left-pads,small=width<600,compact=small||height<=560;
    let lines='',html='',dirs=[[],[]],max=compact?4:6;
    let hits=[],items=[];

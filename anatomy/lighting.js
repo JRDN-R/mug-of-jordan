@@ -80,14 +80,50 @@ uniform float uDist;
 uniform vec2 uScale,uShift;
 uniform mat3 uLightRot;
 uniform vec4 uDataScale;
+uniform float uTime;
+uniform bool uFlow;
 out vec3 vP,vNormal,vView,vLight;
 out vec4 vM;
+// Pendant fluid stretches under its weight, pinches off and falls. The same
+// model-space attachment survives rotation, close focus and a paused clock.
+vec3 drain(vec3 p,vec4 data,inout vec3 n){
+  vec3 origin=p-data.xyz;
+  bool vein=data.w<0.;
+  float reach=abs(data.w);
+  float period=vein?1.396:1.071;
+  float phase=fract(uTime/period+(origin.x<0.?.36:.04)+(origin.z<-15.?.48:vein?.21:0.));
+  float grow=smoothstep(.02,.66,phase);
+  float pinch=smoothstep(.48,.68,phase)-smoothstep(.68,.80,phase);
+  vec3 scale;
+  if(uKind==BLOOD){
+    float tip=smoothstep(.3,.91,-data.y/reach);
+    float width=1.-.61*pinch*tip;
+    scale=vec3(width,.66+.34*(grow-smoothstep(.68,.81,phase)),width);
+  }else{
+    float dt=max(0.,phase-.68)*period;
+    float fall=dt*(16.+545.*dt);
+    float size=smoothstep(.015,.57,phase)*(1.-smoothstep(19.,32.,fall));
+    float stretch=1.+.55*pinch;
+    scale=size*vec3(inversesqrt(stretch),stretch,inversesqrt(stretch));
+    origin.y-=reach*(.66+.34*grow)+.87*length(data.xyz)*scale.y*grow+fall;
+  }
+  n/=max(scale,vec3(.001));
+  return origin+scale*data.xyz;
+}
 void main(){
   vec3 n=aNormal,h=position(n);
+  vM=aData*uDataScale;
+  bool liquid=uKind==BLOOD || uKind==DROP;
+  if(liquid)h=drain(h,vM,n);
+  if(uRealistic && uFlow && (uKind==ARTERY || uKind==PIAA)){
+    // A small pressure wave follows the transit times of the arterial tree.
+    float age=fract((uTime-vM.x)/1.071+.14)-.14;
+    h+=n*(.036*vM.y*exp(-age*age*85.));
+  }
   vec3 p=uRot*(h*.001-uPivot);
   float d=uDist-p.z;
   gl_Position=vec4(p.xy*uScale+uShift*d,clipZ(d),d);
-  vP=aPosition/192.; vNormal=uRot*n; vView=vec3(-p.xy,d); vM=aData*uDataScale;
+  vP=liquid?h:aPosition/192.; vNormal=uRot*n; vView=vec3(-p.xy,d);
   vLight=uLightRot*(h-uCenter)-uLamp;
 }`;
   S.studyFrag=common+`
@@ -162,12 +198,12 @@ vec3 displayColor(vec3 c){
 // the specimen picks out moist ridges without lifting every shadow to grey.
 vec3 specimenLight(Tissue m,vec3 base,vec3 n,vec3 v,float shadow){
   vec3 lamp=-normalize(vLight);
-  float energy=38900./(dot(vLight,vLight)+7100.);
+  float energy=30500./(dot(vLight,vLight)+7100.);
   vec3 soft=normalize(vec3(.12,.39,1.)),rim=normalize(vec3(.71,.65,-.52));
   float facing=sat(dot(base,soft)),nv=sat(dot(n,v)),occ=sat(m.cavity);
-  vec3 ambient=mix(vec3(.019,.011,.009),vec3(.034,.039,.052),.5+.5*base.y);
-  ambient+=vec3(.132,.119,.117)*pow(facing,1.62);
-  ambient+=vec3(.115,.141,.184)*pow(sat(dot(base,rim)),2.8);
+  vec3 ambient=mix(vec3(.014,.009,.007),vec3(.026,.030,.041),.5+.5*base.y);
+  ambient+=vec3(.096,.087,.085)*pow(facing,1.62);
+  ambient+=vec3(.088,.106,.142)*pow(sat(dot(base,rim)),2.8);
   vec3 incident=energy*vec3(1.,.595,.349)*diffuse(dot(base,lamp),m.scatter*.84);
   vec3 bounce=vec3(.054,.016,.011)*m.scatter*(1.-shadow);
   vec3 light=ambient+incident*(shadow+bounce);
@@ -237,7 +273,9 @@ void main(){
     float warm=sat(dot(base,normalize(vec3(-.87,.02,.54))))*mix(.48,1.,shadow);
     color*=vec3(.54,.52,.53)+vec3(.61,.36,.14)*warm;
   }
-  float opacity=smoothstep(-142.,-109.,vP.y);
+  // Keep the roots and their liquid continuous below the neck vignette.
+  bool outlet=uKind==ARTERY || uKind==VEIN || uKind==BLOOD || uKind==DROP;
+  float opacity=outlet?1.:smoothstep(-142.,-109.,vP.y);
   // In the composite, keep the far cheek and scalp from printing through
   // the near side of the head. Isolated views still show the complete tree.
   if(uNearSide){
@@ -318,7 +356,7 @@ in vec2 uv;
 uniform sampler2D uHead,uSelected;
 uniform highp sampler2D uDepth;
 uniform vec2 uPixel;
-uniform float uReveal,uContext,uPPM,uDist,uWeight;
+uniform float uReveal,uPortraitOpacity,uPPM,uDist,uWeight;
 uniform bool uShaded,uRealistic;
 uniform float uTorch;
 out vec4 frag;
@@ -353,29 +391,20 @@ void main(){
     float occlusion=z<1000.?contact(z):0.;
     surface.rgb*=1.-vec3(.803,.976,1.021)*occlusion*(uRealistic?1.27:1.);
   }
-  if(uRealistic){
-    // Coverage at silhouettes is resolved against black, never against skin
-    // or another system. No exposure control or system weights in this path.
-    surface.rgb*=1.+(uTorch-1.)*vec3(.39,.28,.18);
-    frag=vec4(surface.rgb,1.);
-    return;
-  }
-  // Stack a single resolved, premultiplied surface per system.
+  // Intermediate illustration passes must not accumulate copies of the skin.
   if(uWeight>0.){frag=surface*uWeight;return;}
   float falloff=smoothstep(.09,.81,length((uv-.5)*vec2(1.,1.07)));
   bool night=uTorch>0.;
   vec3 bg=night?vec3(0.):mix(vec3(1.,.996,.973),vec3(.892,.915,.911),falloff);
-  vec4 face=texture(uHead,uv);
-  bool eye=face.a>.104 && face.a<.116;
-  float skin=eye ? 1. : clamp((face.a-.16)/.84,0.,1.);
-  vec3 original=mix(bg,face.rgb,skin);
-  float lum=dot(face.rgb,vec3(.235,.626,.139));
-  vec3 guide=mix(vec3(lum),face.rgb,night?.65:.31);
-  vec3 surround=mix(bg,guide,uContext*skin*(night?1.65:1.));
-  if(night)surface.rgb*=1.+(uTorch-1.)*(1.-uv.x)*vec3(.48,.34,.21);
-  // The resolved color is premultiplied. Do not print eyes, skin or other
-  // systems through the selected structure, including at subpixel edges.
-  vec3 study=surface.rgb+surround*(1.-surface.a);
-  frag=vec4(mix(original,study,uReveal),1.);
+  if(uRealistic)surface.rgb*=1.+(uTorch-1.)*vec3(.39,.28,.18);
+  else if(night)surface.rgb*=1.+(uTorch-1.)*(1.-uv.x)*vec3(.48,.34,.21);
+  vec3 result=mix(bg,surface.rgb+bg*(1.-surface.a),uReveal);
+  // The depth-tested scan is premultiplied, including eyes and silhouette
+  // coverage. Apply its opacity exactly once over the resolved anatomy.
+  if(uPortraitOpacity>0.){
+    vec4 skin=texture(uHead,uv)*uPortraitOpacity;
+    result=skin.rgb+result*(1.-skin.a);
+  }
+  frag=vec4(result,1.);
 }`;
 })(globalThis[Symbol.for('cranial.study')]);

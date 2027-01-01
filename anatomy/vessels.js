@@ -45,6 +45,25 @@ globalThis[Symbol.for('cranial.study')].generators.push(function vessels(K) {
     const rand = rng(1993151), snap = skin && skinContour(skin);
     const venous = tag => tag==='vein'||tag==='surfaceV';
     const world = (x,y,z,r) => [...K.fit(x,y,z),r];
+
+    // Only the six transected trunks at the base of the neck have exposed
+    // outlets. Use the fitted centre and actual first-ring calibre, not the
+    // nominal control knots. The signed length distinguishes venous blood.
+    function outlet(tag,root,aspect,sides){
+      const [x,y,z,r]=root, center=[x,y,z];
+      const length=1.65+1.36*r, signed=venous(tag)?-length:length;
+      // A meniscus inside the cut rim draws down into a tapered liquid neck.
+      // Store displacement from the mouth so movement stays in model space.
+      part(tag+':blood').grid(sides,22,(u,t)=>{
+        const angle=2*PI*u;
+        const width=r*(.245+.69*Math.exp(-5.8*t))*sqrt(1-t**8);
+        const offset=[aspect*width*cos(angle),.65-t*(length+.65),width*sin(angle)];
+        return [...add(center,offset),...offset,signed];
+      },true);
+      const size=.52+.34*r;
+      K.ellipsoid(part(tag+':drop'),center,[size,size,size],p=>[...p,...sub(p,center),signed],sides,16);
+    }
+
     // Return exact fork positions *and* arrival times at control knots. All
     // children can change calibre and velocity without resetting the pulse.
     function pipe(tag, parent, knots, opt={}) {
@@ -85,8 +104,10 @@ globalThis[Symbol.for('cranial.study')].generators.push(function vessels(K) {
         }
       }
       const sides=radius>1.65 ? (high?32:22) : radius>.84 ? (high?22:16) : radius>.36 ? (high?14:11) : (high?8:6);
-      tube(mesh,line,{raw:true,sides,caps:!small,aspect:vein ? (radius>2?.83:.925) : .984,
+      const aspect=vein ? (radius>2?.83:.925) : .984;
+      tube(mesh,line,{raw:true,sides,caps:!small,aspect,
         attr:(d,a,r,f,i)=>[vein ? -times[i] : times[i], r, cos(a), sin(a)]});
+      if(!parent&&line[0][1]<-140)outlet(tag,line[0],aspect,sides);
       function knot(i) {
         return {p:line[i].slice(0,3),r:line[i][3],time:times[i],dir:unit(sub(line[min(i+1,end)],line[max(0,i-1)]))};
       }

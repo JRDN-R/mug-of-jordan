@@ -4,7 +4,7 @@
   'use strict';
   const names = ['cortex','folia','medulla','nerve','optic','artery','vein','piaA','piaV',
     'sinus','concha','airway','tonsil','cartilage','drum','labyrinth','gland','capillary',
-    'vault','bone','enamel','disc','fibres','tongue','rectus','globe','scleral'];
+    'vault','bone','enamel','disc','fibres','tongue','rectus','globe','scleral','blood','drop'];
   S.kinds = Object.fromEntries(names.map((name,i)=>[name,i+1]));
   S.constants = names.map((name,i)=>`const int ${name.toUpperCase()}=${i+1};`).join('\n');
   S.gaze = `
@@ -109,6 +109,7 @@ float cranialJoints(vec3 p,vec4 mottled,vec4 fine){
 // long axis of the drainage marks is Y, independent of the camera. The
 // underlying surface stays opaque; absorption only changes reflected light.
 void specimenFilm(inout Tissue m,vec3 p,vec3 n,vec4 wash,vec4 mottled,vec4 fine,float cleft){
+  if(uKind==BLOOD || uKind==DROP)return;
   if(uKind==GLOBE || uKind==SCLERAL || uKind==ENAMEL){
     m.wet=max(m.wet,.77);
     m.roughness*=.82;
@@ -201,11 +202,25 @@ Tissue tissue(vec3 p,vec3 n,vec3 v){
       vec4 cells=field(vec3(vM.zw*max(1.,r*2.91),dt*59.));
       float lumen=smoothstep(.34,.97,nv)*mix(.54,1.,smoothstep(.11,.93,r));
       float bolus=lumen*(front+train)*(.82+.16*cells.g+.15*cells.b);
-      m.pigment+=bolus*(ven ? vec3(.269,.096,.068) : vec3(.266,.193,.106));
+      if(uRealistic){
+        // Advect a continuous field along the signed branch times, with a
+        // slower boundary layer. Keep the moving blood darker than the wall.
+        vec4 stream=field(vec3(vM.zw*max(.7,r*.73),dt*5.8));
+        float flux=sat(.42+.36*stream.r+.17*cells.g+.38*front+.19*train);
+        vec3 low=ven?vec3(.159,.019,.038):vec3(.324,.031,.041);
+        vec3 high=ven?vec3(.583,.089,.109):vec3(.868,.146,.088);
+        m.pigment=mix(m.pigment,mix(low,high,flux),.88*lumen);
+        m.pigment+=bolus*vec3(.158,.048,.021);
+      }else m.pigment+=bolus*(ven ? vec3(.269,.096,.068) : vec3(.266,.193,.106));
       m.pigment*=1.-lumen*.192*bell((age+.047)/.039);
     }
     m.height=min(r*.12,.013)*(grit+.38*wall.a); m.roughness=.324+.045*wall.g;
     m.wet=.63*theta; m.scatter=.53; m.cavity=0.;
+  }else if(uKind==BLOOD || uKind==DROP){
+    // A smooth liquid surface, with deeper absorption through the centre.
+    vec3 blood=vM.w<0.?vec3(.477,.035,.062):vec3(.706,.071,.048);
+    m.pigment=blood*(.85+.21*(1.-nv)+.046*wash.g);
+    m.height=.001*mottled.a; m.wet=1.; m.roughness=.146; m.scatter=.46; m.cavity=0.;
   }else if(uKind==VAULT || uKind==BONE){
     float joint=cranialJoints(p,mottled,fine);
     if(uKind!=VAULT)joint=0.;
@@ -220,7 +235,8 @@ Tissue tissue(vec3 p,vec3 n,vec3 v){
     m.wet=.219; m.scatter=.19;
     if(uRealistic){
       // Damp periosteum with a cooler ivory surface and vascular foramina.
-      m.pigment*=vec3(.904,.922,.958);
+      m.pigment*=vec3(.768,.794,.826);
+      m.wet=.165; m.roughness+=.044;
       m.pigment+=vec3(.014,-.033,-.029)*smoothstep(.14,.59,wash.r+.23*mottled.b);
       cleft=.44*joint+.24*pores;
     }

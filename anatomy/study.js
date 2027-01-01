@@ -107,9 +107,11 @@
       const type=faces.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
       const nearSide=['myoface','myoneck','surfaceA','surfaceV'].includes(tag);
       const moving=['globe','scleral','rectus'].includes(material);
+      const fluid=material==='blood'||material==='drop';
+      if(material==='drop')lo[1]-=44; // include the fall beyond the cut in projected bounds
       const cranial=tag==='mantle'||tag==='hind'||material==='piaA'||material==='piaV'?1:
         tag==='artery'||tag==='vein'?2:0;
-      return {tag,material,kind,signal,points,lo,hi,scale,vao,count,type,nearSide,moving,cranial};
+      return {tag,material,kind,signal,points,lo,hi,scale,vao,count,type,nearSide,moving,cranial,fluid};
     }
     function checkGPU(stage){
       const err=gl.getError();
@@ -271,7 +273,8 @@
           gl.enable(gl.SCISSOR_TEST);gl.scissor(...scene.viewport);gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST);
         }
         setLight(shadow,scene,view,lightLook);
-        for(const m of scene.body)issue(m,shadow,scene);
+        // The cached map contains the solid anatomy, not the drop templates.
+        for(const m of scene.body)if(!m.fluid)issue(m,shadow,scene);
       }
       gl.viewport(0,0,cv.width,cv.height);
     }
@@ -302,7 +305,8 @@
     }
     function paint(scene,view){
       const rect=[cv.width,cv.height,0,0];
-      const visible=view.realistic?scene.body:scene.body.filter(m=>inFrame(m,view,rect));
+      const visible=scene.body.filter(m=>(!m.fluid||(view.layer&&view.flow))&&
+        (view.realistic||inFrame(m,view,rect)));
       if(scene.weight&&!visible.length)return null;
       const target=msaa?.ready?msaa:selected;
       gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
@@ -335,7 +339,8 @@
       activeTex(1,color);gl.uniform1i(finish.Selected,1);
       activeTex(2,selected.depth);gl.uniform1i(finish.Depth,2);
       gl.uniform1f(finish.PPM,view.ppm);gl.uniform1f(finish.Dist,dist);gl.uniform2f(finish.Pixel,1/cv.width,1/cv.height);
-      gl.uniform1f(finish.Reveal,view.reveal);gl.uniform1f(finish.Context,view.context);gl.uniform1f(finish.Weight,weight);
+      gl.uniform1f(finish.Reveal,view.reveal);gl.uniform1f(finish.Weight,weight);
+      gl.uniform1f(finish.PortraitOpacity,view.portraitOpacity??0);
       gl.uniform1i(finish.Shaded,shaded?1:0);gl.uniform1i(finish.Realistic,view.realistic?1:0);
       gl.uniform1f(finish.Torch,view.dark?view.pulse:0);
       if(weight){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}
@@ -391,7 +396,7 @@
       // loader, then yield while the GPU finishes instead of stalling a click.
       const px=dist*Math.min(cv.clientWidth/.175,cv.clientHeight/.276);
       renderAnatomy({layer:0,zone:0,rot:[1,0,0,0,1,0,0,0,1],pivot:[2,-15,0],px,shift:[0,0],
-        look:[0,0],time:0,ppm:px*cv.width/(cv.clientWidth*dist*1000),flow:true,signals:true,reveal:1,context:0});
+        look:[0,0],time:0,ppm:px*cv.width/(cv.clientWidth*dist*1000),flow:true,signals:true,reveal:1,portraitOpacity:0});
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
       gl.flush();
