@@ -4,7 +4,8 @@ globalThis[Symbol.for('cranial.study')].generators.push(function orbits(K) {
   'use strict';
   const {sin,cos,sqrt,PI,abs,max,min,ceil} = Math;
   const {TAU,rng,unit,sub,dot,cross,mad,ortho,len,curve,arc,clamp,smooth,mix,tube,noise} = K;
-  const pole = side => [side*25.454-.12,-.91,61.21+.39*side];
+  // Scan pupil positions in the atlas frame, less the height of the cornea.
+  const pole = side => side<0 ? [-25.80,-.34,61.32] : [25.56,-1.47,60.98];
   function surface(t,phi) {
     const r = 9.84*sin(t), sclera = 9.96*cos(t);
     const cap = 4.04+sqrt(max(0,6.72*6.72-r*r));

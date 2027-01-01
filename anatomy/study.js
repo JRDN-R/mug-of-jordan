@@ -1,5 +1,5 @@
 // One resident set of surfaces, used by both the studies and the close-up
-// Portrait. Classic local scripts and blob workers do not require a server.
+// Portrait. Local scripts and blob workers share the scan and fitted anatomy.
 (function study(S) {
   'use strict';
   function workerSource(fit) {
@@ -18,7 +18,7 @@
       };`;
   }
 
-  // Repeatable object-space detail, including the shared iris fibres.
+  // Repeatable object-space detail for anatomical surfaces.
   function noiseVolume(gl) {
     const texture=gl.createTexture(), target=gl.TEXTURE_3D;
     const pixels=new Uint8Array(64*64*64*4);
@@ -38,7 +38,7 @@
 
   S.open = function open(options) {
     const {gl,cv,dist,fit,link,quad,camera,activeTex,createTexture,clear,msaa,
-           portrait,selected,other,input}=options;
+           portrait,selected,other,input,eye}=options;
     const high=!(navigator.deviceMemory<=4 || (matchMedia('(pointer:coarse)').matches && (navigator.hardwareConcurrency||4)<8));
     const models=new Map(), studies=new Map();
     const shadow=link(S.shadowVert,S.shadowFrag), surface=link(S.studyVert,S.studyFrag);
@@ -244,6 +244,7 @@
       const target=msaa?.ready?msaa:selected;
       gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
       clear(target);camera(surface,view.rot,view.px,view.shift,view.pivot);setLight(surface,scene,view.look);
+      activeTex(3,eye);gl.uniform1i(surface.Eye,3);
       bindField(surface);activeTex(5,lightMap);gl.uniform1i(surface.LightMap,5);
       gl.uniformMatrix3fv(surface.LightRot,false,lightRot);gl.uniform4fv(surface.Tile,scene.tile);
       gl.uniform1f(surface.Time,view.time);gl.uniform1i(surface.Flow,view.flow?1:0);
@@ -316,6 +317,6 @@
       }
       checkGPU('preparing the detailed portrait');
     }
-    return {preload,warmup,bindField,draw,renderAnatomy};
+    return {preload,warmup,draw,renderAnatomy};
   };
 })(globalThis[Symbol.for('cranial.study')]);

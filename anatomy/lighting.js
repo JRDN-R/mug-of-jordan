@@ -25,8 +25,7 @@ layout(location=2) in vec4 aData;
 vec3 position(inout vec3 n){
   vec3 p=aPosition/192.;
   if(uKind==GLOBE || uKind==SCLERAL || uKind==RECTUS){
-    float signX=sign(p.x);
-    vec3 pole=vec3(signX*25.454-.12,-.91,61.21+.39*signX);
+    vec3 pole=eyeCenter(p.x);
     mat3 g=gaze(uLook);
     float w=uKind==RECTUS ? smoothstep(54.,68.,p.z)*.71 : 1.;
     p=mix(p,pole+g*(p-pole),w); n=mix(n,g*n,w);
@@ -115,15 +114,6 @@ float specular(vec3 n,vec3 v,vec3 l,float rough,float source){
   float F=.038+.962*pow(1.-sat(dot(v,h)),5.);
   return nl*D*V*F;
 }
-float boxLight(vec3 r,vec3 axis,vec2 wh,float blur){
-  vec3 s=normalize(cross(vec3(0.,1.,0.),axis)),t=cross(axis,s);
-  vec2 loc=vec2(dot(r,s),dot(r,t));
-  vec2 edge=abs(loc)-wh;
-  float diff=max(edge.x,edge.y);
-  float value=(1.-smoothstep(-blur,blur,diff))*smoothstep(.1,.6,dot(r,axis));
-  float pane=1.-.58*bell((loc.x+.012)/.008)-.27*bell((loc.y-.027)/.009);
-  return value*pane;
-}
 vec3 displayColor(vec3 c){
   c=max(vec3(0.),c);
   vec3 over=max(c-.79,vec3(0.));
@@ -160,12 +150,11 @@ void main(){
   float fresnel=.027+.973*pow(1.-nv,4.8);
   gloss+=mix(vec3(.055,.032,.026),vec3(.32,.361,.425),sky)*fresnel;
   if(uKind==GLOBE){
-    vec3 windowDir=normalize(vec3(-.46,.54,.748));
-    float window=boxLight(env,windowDir,vec2(.123,.173),.018);
-    float card=boxLight(env,normalize(vec3(.79,.29,.606)),vec2(.053,.13),.036);
-    float reflection=.47*smoothstep(.37,.9,sky)+.61*window+.23*card;
-    gloss=gloss*.26+vec3(.947,.98,1.)*(shadow*window*1.17+card*.39+reflection*fresnel*.91);
-    color*=1.-.69*fresnel;
+    // The scan already contains catchlights. Retain only a soft film
+    // highlight at grazing angles, without a second artificial reflection.
+    float iris=smoothstep(7.7,8.41,vM.z)*(1.-smoothstep(4.75,5.16,length(vM.xy)));
+    color=mix(color,m.pigment*mix(.48,1.,shadow),.75*iris);
+    gloss*=.22*(1.-.93*iris);
   }
   color+=gloss*m.wet*sq(1.-.91*occ);
   float opacity=smoothstep(-142.,-109.,vP.y);

@@ -8,48 +8,52 @@
   S.kinds = Object.fromEntries(names.map((name,i)=>[name,i+1]));
   S.constants = names.map((name,i)=>`const int ${name.toUpperCase()}=${i+1};`).join('\n');
   S.gaze = `
+vec3 eyeCenter(float side){
+  return side<0.?vec3(-25.80,-.34,61.32):vec3(25.56,-1.47,60.98);
+}
 mat3 gaze(vec2 look){
   vec2 a=look*vec2(.082,.06), c=cos(a), s=sin(a);
   return mat3(1.,0.,0.,0.,c.y,-s.y,0.,s.y,c.y)*mat3(c.x,0.,-s.x,0.,1.,0.,s.x,0.,c.x);
 }`;
-  // The projected eyes under the scanned lids and the refracted anatomical
-  // globes sample the same pigment in millimetres, with one seed per side.
+  // uEye is an orthographic projection of the supplied face, in linear RGB.
   S.eyeSource = `
-const vec3 SCLERA_WHITE=vec3(.941,.923,.884);
+uniform highp sampler2D uEye;
+const vec3 SCLERA_WHITE=vec3(.772,.71,.685);
 float sat(float a){return clamp(a,0.,1.);}
 vec4 field(vec3 p){return texture(uField,p*(1./32.),-.18)*2.-1.;}
 float lineAA(float x,float w){
   float a=.54*fwidth(x);
   return bell(x/(w+a))*(w/(w+a));
 }
-float irisCoverage(float rim){return 1.-smoothstep(4.73,5.15,rim);}
-vec3 irisPigment(vec2 xy,float rim,float side){
-  float r=length(xy), pupil=1.09+.047*sin(.87*uTime)+.026*sin(1.37*uTime+.42);
-  float t=sat((r-pupil)/(4.75-pupil)), seed=13.47*side;
-  vec2 d=xy/max(.021,r), tangent=vec2(-d.y,d.x);
-  vec4 lobes=field(vec3(d*3.85,seed+t*1.6));
-  vec4 bundles=field(vec3(d*12.5,seed+t*2.8));
-  vec2 dir=d+tangent*(.031*lobes.g+.009*bundles.b);
-  vec4 streak=field(vec3(dir*33.,seed+t*3.9));
-  vec4 silk=field(vec3(dir*83.,seed+t*7.));
-  float edge=.31+.085*lobes.r+.046*bundles.a+.022*streak.b;
-  float collarette=bell((t-edge)/.047);
-  float crypt=bell((t-edge-.04)/.16)*smoothstep(.06,.69,bundles.r+.28*streak.g);
-  float fibres=.43*streak.r+.29*silk.g+.39*bundles.g+.22*lobes.b;
-  // Steel blue-gray, with a little sage showing between the inner fibres.
-  float sage=clamp(.115+.26*lobes.g+.18*bundles.r+.24*bell((t-.27)/.24),0.,.62);
-  vec3 stroma=mix(vec3(.366,.471,.551),vec3(.459,.538,.469),sage);
-  stroma+=vec3(.234,.256,.259)*(fibres+.24*collarette+.19*lobes.r);
-  stroma*=1.-.51*crypt;
-  float furrow=t+.014*lobes.g+.008*bundles.g;
-  float folds=lineAA(furrow-.71,.008)+lineAA(furrow-.806,.011)+lineAA(furrow-.851,.006);
-  stroma*=1.-.28*folds*smoothstep(-.55,.62,lobes.a);
-  stroma*=.83+.14*smoothstep(-3.6,.5,-xy.y)+.14*bell((t-.53)/.31);
-  float ring=smoothstep(4.09,4.8,rim+.054*lobes.g+.028*streak.r);
-  vec3 iris=mix(stroma,vec3(.145,.165,.177)+.024*bundles.b,ring);
-  iris=mix(vec3(.065,.076,.081),iris,smoothstep(.002,.068,t));
-  float aa=clamp(.54*fwidth(r),.032,.21);
-  return mix(vec3(.005),max(iris,vec3(0.)),smoothstep(pupil-aa,pupil+aa,r));
+vec3 irisPigment(vec2 xy,float side){
+  bool right=side>0.;
+  vec2 center=right?vec2(35.52,-.77):vec2(-37.23,.83);
+  vec2 radii=right?vec2(6.02,3.74):vec2(6.76,4.27);
+  float radius=length(xy);
+  vec2 q=xy/max(1.,radius);
+  // Account for foreshortening of the photographed pupil within the iris.
+  q.y*=1.+(right?.31:.18)*(1.-smoothstep(.22,.88,radius));
+  float outward=q.x*side;
+  // Keep the scan's catchlight but exclude the eyelashes above each iris.
+  float lid=right ? .39-.28*outward-.26*outward*outward :
+                    .24-.42*outward-.34*outward*outward;
+  float highlight=1.-smoothstep(.08,.24,abs(q.x-(right?.09:.13)));
+  lid+=highlight*(right?.18:.225);
+  float hidden=smoothstep(lid-.18,lid,q.y);
+  vec2 uv=.5+center/vec2(135.,60.);
+  vec2 scale=radii/vec2(135.,60.);
+  vec3 seen=texture(uEye,uv+q*scale).rgb;
+  // Fill only the hidden arc from the visible lower half of this same eye.
+  // At the outer corner some lashes extend past the equator, so use the
+  // unobstructed nasal quadrant of the iris at the same radius there.
+  vec2 arc=vec2(q.x,-abs(q.y));
+  vec2 nasal=vec2(-side,-1.)*(mat2(.9,.436,-.436,.9)*abs(q));
+  nasal*=1.-.065*smoothstep(.6,1.,radius);
+  float outer=smoothstep(.19,.42,outward)*(1.-smoothstep(.23,.64,abs(q.y)));
+  vec3 lower=mix(texture(uEye,uv+arc*scale).rgb,texture(uEye,uv+nasal*scale).rgb,outer);
+  vec3 color=mix(seen,lower*mix(1.,.83,smoothstep(0.,.76,q.y)),hidden);
+  color*=1.-.46*smoothstep(.82,1.,radius);
+  return pow(max(color,vec3(0.)),vec3(1./2.2));
 }`;
   S.materialSource = `
 struct Tissue {
@@ -66,7 +70,7 @@ float bell(float a){return exp(-a*a);}
 ${S.eyeSource}
 vec3 sclera(vec3 p,vec4 wash,vec4 grain){
   float pink=.51*smoothstep(2.4,8.7,-p.z)+.17*smoothstep(7.,9.,abs(p.x));
-  vec3 shade=mix(SCLERA_WHITE,vec3(.832,.576,.5),pink);
+  vec3 shade=mix(SCLERA_WHITE,vec3(.714,.505,.45),pink);
   float distanceToRim=length(p.xy)-5.07;
   shade=mix(shade,vec3(.55,.55,.535),.57*bell(distanceToRim/.53)*smoothstep(6.5,8.5,p.z));
   shade+=vec3(.018,.033,.043)*wash.b+.021*grain.r;
@@ -77,8 +81,8 @@ vec3 eyePigment(vec3 p,vec3 n,vec3 v,vec4 wash,vec4 grain){
   vec3 ray=transpose(uRot*gaze(uLook))*refract(-v,n,1./1.376);
   float rim=length(p.xy), cup=7.98+.22*bell((rim-2.79)/1.65);
   vec2 xy=p.xy+ray.xy*(cup-p.z)/min(-.21,ray.z);
-  float limbus=smoothstep(7.7,8.41,p.z)*irisCoverage(rim+.043*grain.r);
-  return mix(white,irisPigment(xy,rim,vM.w),limbus);
+  float limbus=smoothstep(7.7,8.41,p.z)*(1.-smoothstep(4.75,5.16,rim));
+  return mix(white,irisPigment(xy/4.46,vM.w),limbus);
 }
 
 // Four territories meet at the bregma and lambda. Finer, interdigitating
@@ -214,11 +218,11 @@ Tissue tissue(vec3 p,vec3 n,vec3 v){
   }else if(uKind==GLOBE){
     m.pigment=eyePigment(vM.xyz,n,v,wash,fine);
     m.height=.0016*grit+.0037*fine.g*(1.-smoothstep(7.,8.67,vM.z));
-    m.wet=1.; m.roughness=.119; m.cavity=0.; m.scatter=.41;
+    m.wet=.4; m.roughness=.28; m.cavity=0.; m.scatter=.41;
   }else if(uKind==SCLERAL){
-    vec3 pole=vec3(sign(p.x)*25.454-.12,-.91,61.21+.39*sign(p.x));
+    vec3 pole=eyeCenter(p.x);
     m.pigment=mix(sclera(p-pole,wash,fine),vec3(.623,.218,.151),vM.y*.86);
-    m.height=0.; m.wet=.68; m.roughness=.23; m.cavity=0.; m.scatter=.81;
+    m.height=0.; m.wet=.29; m.roughness=.32; m.cavity=0.; m.scatter=.81;
   }else if(uKind==CAPILLARY){
     m.pigment=vec3(.62,.238,.181)+vec3(.14,.09,.08)*mottled.r;
     m.height=0.; m.wet=.36; m.roughness=.37; m.cavity=0.; m.scatter=.85;
