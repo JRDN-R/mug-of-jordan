@@ -642,7 +642,7 @@ async function start(){
    }
  })();
  const opacityPanel=$('#mix'),portraitSlider=$('#portraitOpacity'),opacityValue=$('#opacityValue');
- let opacityRevealed=false,opacityIntroAt=null;
+ let opacityRevealed=false,opacityIntro=null;
  const reduced=matchMedia('(prefers-reduced-motion:reduce)');
  // Only the internal systems belong in the depth-tested set. The scan has
  // independent visibility and opacity, even when a structure has focus.
@@ -725,14 +725,17 @@ async function start(){
  function render(now){
    frame=0;now=performance.now();
    if(gl.isContextLost())return;
-   if(opacityIntroAt!==null){
-     const progress=reduced.matches?1:smooth(350,1250,now-opacityIntroAt);
+   if(opacityIntro?.last!=null){
+     // A slow first anatomy frame shouldn't skip the visible slide.
+     opacityIntro.elapsed+=Math.min(100,now-opacityIntro.last);
+     opacityIntro.last=now;
+     const progress=reduced.matches?1:smooth(50,950,opacityIntro.elapsed);
      const value=Math.round(mix(100,50,progress));
      if(value!==portraitSlider.valueAsNumber){
        portraitSlider.value=value;
        syncOpacity();
      }
-     if(progress===1)opacityIntroAt=null;
+     if(progress===1)opacityIntro=null;
    }
    if(fence){
      if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){request();return}
@@ -843,7 +846,7 @@ async function start(){
    }
    if(!document.body.classList.contains('ready'))document.body.classList.add('ready');
    if(gl.fenceSync){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}
-   if(transition||opacityIntroAt!==null||f<1||(motion&&animated))request()
+   if(transition||opacityIntro?.last!=null||f<1||(motion&&animated))request()
  }
  function request(){if(prepared&&!frame)frame=requestAnimationFrame(render)}
  function sizeTargets(){
@@ -910,8 +913,10 @@ async function start(){
    if(firstLayer){
      if(reduced.matches)portraitSlider.value=50;
      else{
-       opacityPanel.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});
-       opacityIntroAt=performance.now();
+       const intro={last:null,elapsed:0};
+       opacityIntro=intro;
+       const fade=opacityPanel.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});
+       fade.onfinish=()=>{intro.last=performance.now();request()};
      }
    }
    syncOpacity();syncEffects();
@@ -1012,8 +1017,8 @@ async function start(){
  $('#tag').onclick=()=>{labels=!labels;pinsKey='';$('#tag').setAttribute('aria-pressed',String(labels));$('#pins').hidden=!labels;document.body.classList.toggle('labeled',labels);request()};
  $('#info').onclick=()=>$('#infoBox').showModal();$('#done').onclick=()=>$('#infoBox').close();
  portraitSlider.value=portraitSlider.defaultValue;
- portraitSlider.onpointerdown=()=>{opacityIntroAt=null};
- portraitSlider.oninput=()=>{opacityIntroAt=null;syncOpacity();request()};
+ portraitSlider.onpointerdown=()=>{opacityIntro=null};
+ portraitSlider.oninput=()=>{opacityIntro=null;syncOpacity();request()};
  $$('[data-layer]').forEach((el,k)=>{
    if(k)el.title='Toggle '+titles[k];
    el.onclick=()=>toggleLayer(k);
