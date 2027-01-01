@@ -272,6 +272,8 @@ globalThis[Symbol.for('cranial.study')].generators.push(function cortex(K) {
       impulses(part,side,maps[side],high);
     }
     K.refit(part, high, sources);
-    K.vascular(part, high, maps);
+    // The same preload worker builds Vessels next. Fit the shared pial tree
+    // to these folds instead of constructing two overlapping circulations.
+    K.corticalSurface = maps;
   };
 });

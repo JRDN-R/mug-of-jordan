@@ -246,7 +246,7 @@ in vec2 uv;
 uniform sampler2D uHead,uSelected;
 uniform highp sampler2D uDepth;
 uniform vec2 uPixel;
-uniform float uReveal,uContext,uPPM,uDist;
+uniform float uReveal,uContext,uPPM,uDist,uWeight;
 out vec4 frag;
 float depthMM(vec2 pos){return uDist*1000./(1.5-texture(uDepth,pos).r);}
 float slope(float a,float b){return abs(a)<abs(b)?a:b;}
@@ -257,8 +257,9 @@ float contact(float z){
                         slope(depthMM(uv+dy)-z,z-depthMM(uv-dy)),pitch));
   vec2 dir=vec2(.89443,.44721);
   float ao=0.;
-  for(int i=0;i<16;++i){
-    float r=(float(i)+.5)/16.;
+  int taps=uWeight>0. ? 8 : 16;
+  for(int i=0;i<taps;++i){
+    float r=(float(i)+.5)/float(taps);
     float pixels=1.35+min(39.,8.17/pitch)*r*r;
     vec3 delta=vec3(dir*(pitch*pixels),z-depthMM(uv+dir*pixels*uPixel));
     float dist=length(delta);
@@ -266,9 +267,17 @@ float contact(float z){
     ao+=max(0.,hemisphere-.084)*(1.-smoothstep(1.8,12.,dist));
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
   }
-  return clamp(ao*.067,0.,.5);
+  return clamp(ao*(1.072/float(taps)),0.,.5);
 }
 void main(){
+  vec4 surface=texture(uSelected,uv);
+  if(surface.a>.28){
+    float z=depthMM(uv);
+    float occlusion=z<940.?contact(z):0.;
+    surface.rgb*=1.-vec3(.803,.976,1.021)*occlusion;
+  }
+  // In Portrait, stack a single resolved, premultiplied surface per system.
+  if(uWeight>0.){frag=surface*uWeight;return;}
   float falloff=smoothstep(.09,.81,length((uv-.5)*vec2(1.,1.07)));
   vec3 bg=mix(vec3(1.,.996,.973),vec3(.892,.915,.911),falloff);
   vec4 face=texture(uHead,uv);
@@ -278,12 +287,6 @@ void main(){
   float lum=dot(face.rgb,vec3(.235,.626,.139));
   vec3 guide=mix(vec3(lum),face.rgb,.31);
   vec3 surround=mix(bg,guide,uContext*skin);
-  vec4 surface=texture(uSelected,uv);
-  if(surface.a>.28){
-    float z=depthMM(uv);
-    float occlusion=z<940.?contact(z):0.;
-    surface.rgb*=1.-vec3(.803,.976,1.021)*occlusion;
-  }
   // The resolved color is premultiplied. Do not print eyes, skin or other
   // systems through the selected structure, including at subpixel edges.
   vec3 study=surface.rgb+surround*(1.-surface.a);

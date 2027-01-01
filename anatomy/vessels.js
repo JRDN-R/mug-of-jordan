@@ -277,8 +277,6 @@ globalThis[Symbol.for('cranial.study')].generators.push(function vessels(K) {
       vein(trans[3],[[138,136,1.08],[145,120,.92],[134,102,.68],[118,95,.51],[114,81,.27]],5);
       vein(trans[5],[[159,145,.87],[167,119,.69],[157,99,.47],[167,88,.21]],5);
       vein(cavern.end,[[66,139,.94],[71,113,.86],[87,108,.73],[106,100,.59],[115,91,.28]],6);
-      if (maps) continue;
-
       // Extracranial branches, including the facial route around the anterior
       // border of the masseter and the much straighter common facial return.
       const E = (p,c) => pipe('surfaceA',p,pts(c)), J = (p,c) => pipe('surfaceV',p,pts(c));
@@ -329,5 +327,8 @@ globalThis[Symbol.for('cranial.study')].generators.push(function vessels(K) {
       faceV(postV.end,[[26,-26,-57,.96],[23,-11,-74,.86],[19,8,-83,.74],[20,23,-88,.6],[19,41,-84,.49],[12,54,-79,.34],[10,71,-61,.16]],7);
     }
   };
-  K.models[3]=(part,high,sources)=>K.vascular(part,high,null,sources[0].xyz);
+  K.models[3]=function circulation(part,high,sources){
+    K.vascular(part,high,K.corticalSurface,sources[0].xyz);
+    K.corticalSurface=null;
+  };
 });
